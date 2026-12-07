@@ -49,16 +49,16 @@ jobs:
       - name: Run tests
         run: flutter test
 
-      - name: Build split release APKs
-        run: flutter build apk --release --split-per-abi
+      - name: Build ARM64 release APK
+        run: flutter build apk --release --target-platform android-arm64 --split-per-abi
 
-      - name: Verify x86_64 APK
-        run: test -f build/app/outputs/flutter-apk/app-x86_64-release.apk
+      - name: Verify ARM64 APK
+        run: test -f build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
 
       - name: Upload APK artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: iqra-apks-${{ github.sha }}
+          name: iqra-apk-arm64-${{ github.sha }}
           path: build/app/outputs/flutter-apk/*.apk
           if-no-files-found: error
           retention-days: 14
