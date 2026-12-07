@@ -52,7 +52,10 @@ class LocationNeeded extends StatelessWidget {
             const SizedBox(height: 16),
             FilledButton(onPressed: onRetry, child: Text(t.allowLocation)),
             TextButton(
-              onPressed: () => context.push('/settings'),
+              onPressed: () async {
+          await NativeNavGate.hold();
+          if (context.mounted) context.push('/settings');
+        },
               child: Text(t.enterLocationManually),
             ),
           ],
