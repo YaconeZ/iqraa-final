@@ -38,8 +38,9 @@ class DailyStoryCard extends StatelessWidget {
 
     return AppCard(
       radius: 32,
-      nativeGlass: true,
-      glassId: 'daily_story',
+      // Usa el cristal Flutter para evitar cierres nativos al crear un segundo
+      // LiquidGlassView sobre el FlutterView en algunos dispositivos ARM64.
+      nativeGlass: false,
       padding: const EdgeInsets.fromLTRB(22, 18, 22, 22),
       child: Directionality(
         textDirection: ar ? TextDirection.rtl : TextDirection.ltr,
