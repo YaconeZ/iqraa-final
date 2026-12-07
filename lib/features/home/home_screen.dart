@@ -13,6 +13,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_card.dart';
 import '../../core/widgets/page_insets.dart';
 import '../../l10n/app_localizations.dart';
+import 'daily_story_card.dart';
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
@@ -141,6 +142,8 @@ class _PrayerViewState extends ConsumerState<_PrayerView> {
             if (mounted) setState(() => _day = _today());
           },
         ),
+        const SizedBox(height: 16),
+        DailyStoryCard(day: _day, languageCode: locale.languageCode),
       ],
     );
   }

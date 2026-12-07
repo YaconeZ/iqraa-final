@@ -1,7 +1,7 @@
 name: iqra
 description: Iqra - horarios de oración, calendario Hijri, Qibla.
 publish_to: none
-version: 0.4.4+1
+version: 0.4.5+2
 
 environment:
   sdk: ">=3.7.0 <4.0.0"
@@ -21,6 +21,7 @@ dependencies:
   shared_preferences: ^2.2.3
   flutter_inappwebview: ^6.1.5
   video_player: ^2.9.2
+  google_fonts: ^6.2.1
 
 dev_dependencies:
   flutter_test:

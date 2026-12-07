@@ -27,6 +27,20 @@ class _NativeLiquidGlassState extends State<NativeLiquidGlass> {
   bool _registered = false;
   Timer? _trackingTimer;
   int _trackingTicks = 0;
+  ScrollPosition? _scroll;
+
+  // Sigue el scroll del contenedor (ListView) para que el cristal nativo
+  // se mueva con la tarjeta.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final pos = Scrollable.maybeOf(context)?.position;
+    if (!identical(pos, _scroll)) {
+      _scroll?.removeListener(_scheduleReport);
+      _scroll = pos;
+      _scroll?.addListener(_scheduleReport);
+    }
+  }
 
   @override
   void initState() {
@@ -103,6 +117,7 @@ class _NativeLiquidGlassState extends State<NativeLiquidGlass> {
 
   @override
   void dispose() {
+    _scroll?.removeListener(_scheduleReport);
     _stopTracking();
     _unregister();
     super.dispose();
