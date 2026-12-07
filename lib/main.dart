@@ -1,0 +1,66 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'core/navigation/app_router.dart';
+import 'core/settings_provider.dart';
+import 'core/theme/app_theme.dart';
+import 'core/widgets/glass_surface.dart';
+import 'l10n/app_localizations.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  // Pantalla completa real: la app dibuja bajo la barra de estado y la de navegación del sistema.
+  SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+  SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
+    statusBarColor: Colors.transparent,
+    statusBarIconBrightness: Brightness.light,
+    statusBarBrightness: Brightness.dark,
+    systemNavigationBarColor: Colors.transparent,
+    systemNavigationBarIconBrightness: Brightness.light,
+    systemNavigationBarContrastEnforced: false,
+    systemStatusBarContrastEnforced: false,
+  ));
+  await GlassShader.init();
+  final prefs = await SharedPreferences.getInstance();
+  runApp(
+    ProviderScope(
+      overrides: [prefsProvider.overrideWithValue(prefs)],
+      child: const IslamicApp(),
+    ),
+  );
+}
+
+class IslamicApp extends ConsumerWidget {
+  const IslamicApp({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    // Solo idioma y tamaño de texto afectan a MaterialApp; el resto de ajustes no la reconstruyen.
+    final locale = ref.watch(settingsProvider.select((s) => s.locale));
+    final textScale = ref.watch(settingsProvider.select((s) => s.textScale));
+    return MaterialApp.router(
+      title: 'Iqra',
+      debugShowCheckedModeBanner: false,
+      theme: buildTheme(),
+      locale: locale,
+      supportedLocales: const [Locale('es'), Locale('ar')],
+      localizationsDelegates: const [
+        AppLocalizations.delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      routerConfig: ref.watch(routerProvider),
+      builder: (context, child) {
+        final mq = MediaQuery.of(context);
+        final system = mq.textScaler.scale(100) / 100;
+        return MediaQuery(
+          data: mq.copyWith(textScaler: TextScaler.linear(system * textScale)),
+          child: child!,
+        );
+      },
+    );
+  }
+}

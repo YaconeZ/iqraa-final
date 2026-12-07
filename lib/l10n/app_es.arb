@@ -1,0 +1,133 @@
+{
+  "@@locale": "es",
+  "appTitle": "Iqra",
+  "navHome": "Inicio",
+  "navCalendar": "Calendario",
+  "navQuran": "Corán",
+  "navHadith": "Hadices",
+  "navQibla": "Qibla",
+  "settings": "Ajustes",
+  "nextPrayer": "Próximo rezo",
+  "fajr": "Fajr",
+  "dhuhr": "Dhuhr",
+  "asr": "Asr",
+  "maghrib": "Maghrib",
+  "isha": "Isha",
+  "locationNeeded": "Se necesita tu ubicación para calcular los horarios de oración.",
+  "allowLocation": "Permitir ubicación",
+  "enterLocationManually": "Introducir ubicación manualmente",
+  "language": "Idioma",
+  "calcMethod": "Método de cálculo",
+  "asrSchool": "Escuela para Asr",
+  "schoolShafi": "Shafi'i, Maliki, Hanbali",
+  "schoolHanafi": "Hanafi",
+  "moonPhase": "Fase lunar",
+  "illumination": "Iluminación",
+  "moonAgeDays": "Edad lunar: {days} días (aprox.)",
+  "@moonAgeDays": {
+    "placeholders": {
+      "days": {
+        "type": "String"
+      }
+    }
+  },
+  "nextNewMoon": "Próxima luna nueva (aprox.)",
+  "nextFullMoon": "Próxima luna llena (aprox.)",
+  "calendarNote": "Fechas Hijri calculadas, no confirmadas por avistamiento lunar. Pueden diferir un día según tu país; usa el ajuste manual en Ajustes.",
+  "calculatedDate": "Fecha calculada",
+  "eventsTitle": "Acontecimientos",
+  "noEvents": "Sin acontecimientos este día.",
+  "evNewYear": "Año Nuevo Hijri",
+  "evAshura": "Día de Ashura",
+  "evMawlid": "Mawlid",
+  "evRamadan": "Inicio de Ramadán",
+  "evLaylat": "Laylat al-Qadr (noche 27, tradicional; la fecha exacta no se conoce)",
+  "evEidFitr": "Eid al-Fitr",
+  "evArafah": "Día de Arafah",
+  "evEidAdha": "Eid al-Adha",
+  "qiblaDirection": "Dirección de la Qibla",
+  "distanceToMecca": "Distancia a La Meca: {km} km",
+  "@distanceToMecca": {
+    "placeholders": {
+      "km": {
+        "type": "String"
+      }
+    }
+  },
+  "compassUnavailable": "Este dispositivo no tiene brújula (magnetómetro).",
+  "compassCalibrate": "Lecturas poco fiables. Mueve el teléfono dibujando un 8 para calibrar.",
+  "qiblaAligned": "Estás orientado hacia la Qibla",
+  "compassNote": "La brújula usa el norte magnético; puede haber unos grados de error. Aléjate de metales e imanes.",
+  "pending": "Sección pendiente",
+  "pendingQuran": "El Corán se añadirá más adelante, cuando se integre una fuente coránica verificada y con licencia. No se muestra texto hasta entonces.",
+  "pendingHadith": "Hadices y Du'as se añadirán más adelante a partir de colecciones verificadas. No se muestra contenido religioso sin verificar.",
+  "locationSection": "Ubicación",
+  "locGps": "GPS",
+  "locManual": "Manual",
+  "cityName": "Nombre de la ciudad (opcional)",
+  "latitude": "Latitud",
+  "longitude": "Longitud",
+  "save": "Guardar",
+  "saved": "Guardado",
+  "invalidCoords": "Coordenadas no válidas",
+  "prayerAdjust": "Ajuste por oración (minutos)",
+  "hijriSection": "Calendario Hijri",
+  "hijriMethod": "Método",
+  "hijriUmmAlQura": "Umm al-Qura",
+  "hijriCivil": "Civil (tabular)",
+  "hijriAdjust": "Ajuste manual (días)",
+  "textSize": "Tamaño de escritura",
+  "privacy": "Privacidad",
+  "privacyNote": "Sin registro ni cuentas. Los datos se guardan solo en este dispositivo y tu ubicación no se envía a ningún servidor.",
+  "deleteData": "Eliminar datos locales",
+  "deleteConfirm": "¿Eliminar todos los ajustes guardados en este dispositivo?",
+  "cancel": "Cancelar",
+  "delete": "Eliminar",
+  "about": "Información de la aplicación",
+  "glassEffect": "Efecto cristal líquido",
+  "greeting": "Hola, {name}",
+  "@greeting": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "changeRegion": "Cambiar región",
+  "regionLoadError": "No se pudo cargar el selector de región.",
+  "retry": "Reintentar",
+  "sectionGeneral": "General",
+  "sectionPrayer": "Cálculo de oración",
+  "sectionAppearance": "Apariencia",
+  "languageSystem": "Sistema",
+  "methodMwl": "Liga Mundial Musulmana",
+  "methodEgyptian": "Autoridad General Egipcia",
+  "methodKarachi": "Universidad de Ciencias Islámicas de Karachi",
+  "methodUmmAlQura": "Umm al-Qura (La Meca)",
+  "methodDubai": "Dubái",
+  "methodQatar": "Catar",
+  "methodKuwait": "Kuwait",
+  "methodSingapore": "Singapur",
+  "methodTurkey": "Turquía (Diyanet)",
+  "methodNorthAmerica": "Norteamérica (ISNA)",
+  "adjustMinutes": "{value} min",
+  "@adjustMinutes": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "adjustDays": "{value} d",
+  "@adjustDays": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "textSample": "Así se verá el texto de la app.",
+  "reset": "Restablecer",
+  "manualHint": "Escribe las coordenadas de tu ciudad (por ejemplo 40.4168 y -3.7038). Se usan para los horarios y la Qibla.",
+  "deleteSubtitle": "Borra ajustes, nombre y región de este dispositivo"
+}

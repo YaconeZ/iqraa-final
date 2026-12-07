@@ -1,0 +1,41 @@
+name: iqra
+description: Iqra - horarios de oración, calendario Hijri, Qibla.
+publish_to: none
+version: 0.4.4+1
+
+environment:
+  sdk: ">=3.7.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  intl: any
+  flutter_riverpod: ^2.5.1
+  go_router: ^14.2.0
+  adhan: ^2.0.0
+  hijri: ^3.0.0
+  geolocator: ^12.0.0
+  flutter_compass: ^0.8.0
+  shared_preferences: ^2.2.3
+  flutter_inappwebview: ^6.1.5
+  video_player: ^2.9.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true
+  generate: true
+  assets:
+    - assets/earth/
+    - assets/earth/assets/
+    - assets/earth/textures/
+    - assets/images/qibla_background.png
+    - assets/images/iqra_logo.png
+    - assets/video/home_background.mp4
+  shaders:
+    - shaders/liquid_glass.frag

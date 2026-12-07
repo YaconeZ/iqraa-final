@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#03050a">
+<title>Earth</title>
+<style>
+  :root { --ink:#f3f6fb; --dim:rgba(229,237,248,.62); --accent:#d9bd83; }
+  html,body { margin:0; width:100%; height:100%; background:#02040a; overflow:hidden; touch-action:none; }
+  canvas#earth { position:fixed; inset:0; width:100%; height:100%; display:block; transform:scale(.92); }
+  body.entering-planet canvas#earth { animation:planet-approach 2.9s cubic-bezier(.18,.72,.12,1) both; }
+  body.world-visible canvas#earth { transform:scale(1); }
+  .ui { position:fixed; left:0; right:0; z-index:2; text-align:center; color:var(--ink); pointer-events:none;
+        font-family:"Avenir Next","Helvetica Neue","Segoe UI",Roboto,sans-serif; opacity:1; visibility:visible; transition:opacity .65s ease, visibility .65s; }
+  .top { top:0; padding:calc(env(safe-area-inset-top,0px) + 28px) 24px 0; }
+  .top h1 { margin:0; font-size:14px; font-weight:500; letter-spacing:.20em; text-shadow:0 1px 12px #000; }
+  .top p  { margin:8px 0 0; font-size:13px; font-weight:300; color:var(--dim); text-shadow:0 1px 10px #000; }
+  .bottom { display:none; }
+  #status { position:fixed; inset:auto 16px 80px; z-index:3; text-align:center; font:12px sans-serif; color:#ffb4a8; transition:opacity .5s ease; }
+  #country-label { position:fixed; left:50%; top:calc(env(safe-area-inset-top,0px) + 158px); z-index:4; transform:translate(-50%, -6px); padding:8px 14px 9px; border:1px solid rgba(255,255,255,.28); border-radius:999px; background:rgba(3,8,14,.58); color:#fff; font:500 13px/1.1 "Avenir Next","Helvetica Neue",sans-serif; letter-spacing:.08em; text-shadow:0 1px 8px #000; opacity:0; pointer-events:none; transition:opacity .22s ease, transform .22s ease, visibility .5s; backdrop-filter:blur(8px); }
+  #country-label.visible { opacity:1; transform:translate(-50%, 0); }
+  body.welcome-open :is(.ui,#country-label,#country-info,#status) { opacity:0; visibility:hidden; }
+  .country-info { position:fixed; z-index:5; left:50%; bottom:calc(env(safe-area-inset-bottom,0px) + 68px); width:min(270px,calc(100% - 58px)); box-sizing:border-box; padding:10px 13px 9px; border:1px solid rgba(237,241,249,.16); border-radius:15px; background:rgba(4,9,16,.78); color:var(--ink); text-align:center; box-shadow:0 18px 55px rgba(0,0,0,.32); backdrop-filter:blur(16px); opacity:0; visibility:hidden; transform:translate(-50%,12px); transition:opacity .32s ease,transform .32s ease,visibility .32s; }
+  .country-info.visible { opacity:1; visibility:visible; transform:translate(-50%,0); }
+  #continue-button { position:fixed; z-index:6; right:max(14px,env(safe-area-inset-right,0px) + 10px); bottom:calc(env(safe-area-inset-bottom,0px) + 20px); width:48px; height:48px; display:flex; align-items:center; justify-content:center; padding:0; border:1px solid rgba(240,247,255,.24); border-radius:16px; color:#fff; background:linear-gradient(145deg,rgba(239,247,255,.10),rgba(137,169,207,.035) 48%,rgba(255,255,255,.06)); box-shadow:0 10px 28px rgba(0,0,0,.26),inset 0 1px 0 rgba(255,255,255,.22),inset 0 -1px 0 rgba(255,255,255,.035); backdrop-filter:blur(22px) saturate(175%); -webkit-backdrop-filter:blur(22px) saturate(175%); opacity:0; visibility:hidden; pointer-events:none; transform:translateY(12px); transition:opacity .28s ease,visibility .28s ease,transform .28s ease,filter .18s ease; cursor:pointer; }
+  #continue-button.visible { opacity:1; visibility:visible; pointer-events:auto; transform:translateY(0); }
+  #continue-button:active { filter:brightness(1.18); transform:translateY(1px) scale(.97); }
+  .continue-arrow { font:400 28px/1 Arial,sans-serif; transform:translateX(1px); text-shadow:0 1px 8px rgba(0,0,0,.35); }
+  .sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
+  body.welcome-open #continue-button { opacity:0; visibility:hidden; pointer-events:none; }
+  .country-info-kicker { margin:0; color:var(--accent); font:500 10px/1.2 "Avenir Next","Helvetica Neue",sans-serif; letter-spacing:.22em; text-transform:uppercase; }
+  .country-info-name { margin:5px 0 0; color:rgba(242,245,250,.84); font:400 13px/1.2 "Avenir Next","Helvetica Neue",sans-serif; letter-spacing:.04em; }
+  .country-clock { display:block; margin:1px 0 0; color:#fff; font:300 clamp(27px,7vw,34px)/1.04 "Avenir Next","Helvetica Neue","Segoe UI",sans-serif; font-variant-numeric:tabular-nums; letter-spacing:.02em; }
+  .country-date { margin:3px 0 0; color:var(--dim); font:300 11px/1.2 "Avenir Next","Helvetica Neue",sans-serif; text-transform:capitalize; }
+  .country-timezone-row { display:flex; justify-content:center; align-items:center; gap:7px; flex-wrap:wrap; margin-top:8px; padding-top:8px; border-top:1px solid rgba(255,255,255,.1); color:rgba(232,238,247,.76); font:400 10px/1.15 "Avenir Next","Helvetica Neue",sans-serif; letter-spacing:.02em; }
+  #country-offset { color:var(--accent); font-variant-numeric:tabular-nums; }
+  .timezone-picker { margin-top:7px; }
+  .timezone-picker[hidden] { display:none; }
+  .timezone-picker label { display:block; margin-bottom:4px; color:var(--dim); font:10px/1.2 sans-serif; }
+  .timezone-picker select { max-width:100%; padding:5px 8px; border:1px solid rgba(255,255,255,.18); border-radius:8px; background:#101723; color:var(--ink); font:11px sans-serif; }
+
+  .welcome { position:fixed; inset:0; z-index:10; display:grid; place-items:center; overflow:hidden; padding:calc(env(safe-area-inset-top,0px) + 24px) 26px calc(env(safe-area-inset-bottom,0px) + 24px); box-sizing:border-box; color:var(--ink); background:radial-gradient(ellipse at 50% 38%,rgba(14,25,42,.94),rgba(3,5,10,.985) 72%); opacity:1; transform:scale(1); filter:blur(0); transition:opacity 2s ease, transform 2.9s cubic-bezier(.2,.72,.18,1), filter 2s ease; }
+  .welcome::before { content:""; position:absolute; inset:0; pointer-events:none; opacity:.7; background-image:radial-gradient(1px 1px at 12% 19%,rgba(228,237,255,.9) 50%,transparent 100%),radial-gradient(1px 1px at 78% 14%,rgba(210,225,255,.75) 50%,transparent 100%),radial-gradient(1.5px 1.5px at 87% 37%,rgba(255,255,255,.85) 50%,transparent 100%),radial-gradient(1px 1px at 22% 67%,rgba(210,225,255,.6) 50%,transparent 100%),radial-gradient(1px 1px at 69% 78%,rgba(255,255,255,.7) 50%,transparent 100%),radial-gradient(1px 1px at 41% 10%,rgba(224,235,255,.7) 50%,transparent 100%),radial-gradient(1px 1px at 8% 88%,rgba(210,225,255,.6) 50%,transparent 100%); }
+  .welcome::after { content:""; position:absolute; width:min(78vw,520px); aspect-ratio:1; left:50%; top:35%; transform:translate(-50%,-50%); pointer-events:none; background:radial-gradient(circle,rgba(39,61,93,.16),transparent 68%); }
+  .welcome-content { position:relative; z-index:1; width:min(100%,390px); display:flex; flex-direction:column; align-items:center; text-align:center; }
+  .brand-mark { display:block; width:clamp(132px,37vw,188px); height:auto; object-fit:contain; filter:drop-shadow(0 0 22px rgba(210,225,246,.12)); }
+  .brand-name { margin:13px 0 0; color:#f7f7f5; font:500 13px/1.2 "Avenir Next","Helvetica Neue",sans-serif; letter-spacing:.52em; text-indent:.52em; }
+  .welcome-form { width:100%; margin-top:clamp(44px,8vh,72px); display:flex; flex-direction:column; align-items:stretch; }
+  .welcome-form h1 { margin:0; color:#f4f5f8; font:400 clamp(27px,7vw,34px)/1.18 "Avenir Next","Helvetica Neue","Segoe UI",sans-serif; letter-spacing:.01em; }
+  .welcome-form p { margin:11px 0 28px; color:var(--dim); font:300 14px/1.55 "Avenir Next","Helvetica Neue",sans-serif; }
+  .name-input { width:100%; height:56px; box-sizing:border-box; padding:0 18px; border:1px solid rgba(232,238,247,.22); border-radius:15px; outline:none; background:rgba(12,18,28,.72); color:#fff; font:400 16px/1 "Avenir Next","Helvetica Neue",sans-serif; letter-spacing:.02em; transition:border-color .2s,box-shadow .2s,background .2s; }
+  .name-input::placeholder { color:rgba(230,237,246,.38); }
+  .name-input:focus { border-color:rgba(220,195,143,.72); background:rgba(15,22,33,.9); box-shadow:0 0 0 3px rgba(220,195,143,.09); }
+  .next-button { display:flex; justify-content:center; align-items:center; gap:13px; height:54px; margin-top:15px; border:1px solid rgba(236,219,184,.38); border-radius:15px; background:linear-gradient(135deg,#d8bd88,#b89a64); color:#17140f; font:600 15px/1 "Avenir Next","Helvetica Neue",sans-serif; letter-spacing:.045em; box-shadow:0 10px 35px rgba(177,145,90,.17); transition:transform .18s ease,filter .18s ease,opacity .18s ease; cursor:pointer; }
+  .next-button:not(:disabled):active { transform:scale(.985); filter:brightness(1.08); }
+  .next-button:disabled { opacity:.42; cursor:default; box-shadow:none; }
+  .button-arrow { font-size:20px; font-weight:400; line-height:.7; transform:translateY(-1px); }
+  .privacy-note { margin:17px 8px 0; color:rgba(221,230,242,.38); font:300 11px/1.45 "Avenir Next","Helvetica Neue",sans-serif; letter-spacing:.015em; }
+  .welcome-error { min-height:18px; margin-top:10px; color:#ffb4a8; font:12px/1.4 sans-serif; }
+  .welcome.leaving { opacity:0; transform:scale(1.08); filter:blur(10px); pointer-events:none; }
+  .space-warp { position:fixed; inset:0; z-index:11; overflow:hidden; visibility:hidden; pointer-events:none; opacity:0; background:radial-gradient(ellipse at center,rgba(8,16,29,.04) 0%,rgba(2,4,9,.12) 42%,rgba(1,2,5,.66) 100%); }
+  body.entering-planet .space-warp { visibility:visible; animation:warp-fade 2.9s ease-in-out both; }
+  .space-warp::before { content:""; position:absolute; inset:-40%; opacity:0; transform:scale(.22); background-image:radial-gradient(2px 13px at 12% 20%,rgba(255,255,255,.9) 20%,transparent 100%),radial-gradient(1.5px 10px at 26% 73%,rgba(206,226,255,.9) 20%,transparent 100%),radial-gradient(2px 15px at 39% 34%,rgba(255,255,255,.85) 20%,transparent 100%),radial-gradient(1.5px 12px at 58% 16%,rgba(220,234,255,.9) 20%,transparent 100%),radial-gradient(2px 14px at 76% 62%,rgba(255,255,255,.9) 20%,transparent 100%),radial-gradient(1.5px 10px at 89% 38%,rgba(204,223,255,.8) 20%,transparent 100%),radial-gradient(2px 12px at 67% 87%,rgba(255,255,255,.9) 20%,transparent 100%),radial-gradient(1.5px 11px at 18% 89%,rgba(220,234,255,.85) 20%,transparent 100%); }
+  body.entering-planet .space-warp::before { animation:warp-stars 2.9s cubic-bezier(.12,.62,.16,1) both; }
+  .space-warp::after { content:""; position:absolute; inset:0; opacity:0; background:radial-gradient(ellipse at center,rgba(177,209,255,.25),rgba(31,62,104,.1) 22%,transparent 58%); }
+  body.entering-planet .space-warp::after { animation:warp-flash 2.9s ease-out both; }
+  @keyframes warp-stars { 0%{opacity:0;transform:scale(.22)} 20%{opacity:.9} 78%{opacity:.75} 100%{opacity:0;transform:scale(2.7)} }
+  @keyframes warp-flash { 0%,100%{opacity:0;transform:scale(.25)} 58%{opacity:.9;transform:scale(1.15)} 82%{opacity:.18;transform:scale(1.55)} }
+  @keyframes warp-fade { 0%{opacity:0} 18%{opacity:.72} 63%{opacity:.42} 100%{opacity:0} }
+  @keyframes planet-approach { 0%{transform:scale(.92)} 68%{transform:scale(1.28)} 100%{transform:scale(1)} }
+  @media (max-height:700px) {
+    .brand-mark { width:clamp(106px,25vh,150px); }
+    .brand-name { margin-top:8px; }
+    .welcome-form { margin-top:clamp(24px,5vh,42px); }
+    .welcome-form p { margin:8px 0 18px; }
+  }
+  @media (prefers-reduced-motion:reduce) {
+    *,*::before,*::after { scroll-behavior:auto !important; transition-duration:.01ms !important; animation-duration:.01ms !important; }
+  }
+  /* Liquid glass: reflejo alto, bordes refractivos y transparencia controlada. */
+  .top { left:50%; right:auto; width:max-content; max-width:calc(100% - 34px); transform:translateX(-50%); box-sizing:border-box; padding:12px 18px 13px; border:1px solid rgba(232,242,255,.22); border-radius:20px; background:linear-gradient(145deg,rgba(239,247,255,.15),rgba(165,195,230,.055) 44%,rgba(255,255,255,.075)); box-shadow:0 14px 38px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.23),inset 0 -1px 0 rgba(255,255,255,.045); backdrop-filter:blur(20px) saturate(165%); -webkit-backdrop-filter:blur(20px) saturate(165%); }
+  .top h1 { text-shadow:0 1px 8px rgba(0,0,0,.42); }
+  .top p { text-shadow:0 1px 8px rgba(0,0,0,.35); }
+  .bottom { left:50%; right:auto; width:max-content; transform:translateX(-50%); box-sizing:border-box; padding:11px 17px; border:1px solid rgba(232,242,255,.19); border-radius:999px; background:linear-gradient(135deg,rgba(238,247,255,.13),rgba(159,188,221,.055) 52%,rgba(255,255,255,.08)); box-shadow:0 12px 32px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.2); backdrop-filter:blur(18px) saturate(155%); -webkit-backdrop-filter:blur(18px) saturate(155%); }
+  #country-label { overflow:hidden; border-color:rgba(240,247,255,.34); background:linear-gradient(135deg,rgba(243,249,255,.20),rgba(173,204,239,.075) 46%,rgba(255,255,255,.12)); box-shadow:0 12px 34px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.33),inset 0 -1px 0 rgba(255,255,255,.07); backdrop-filter:blur(22px) saturate(175%); -webkit-backdrop-filter:blur(22px) saturate(175%); }
+  .country-info { overflow:hidden; isolation:isolate; border-color:rgba(238,246,255,.20); background:linear-gradient(145deg,rgba(235,244,255,.10),rgba(137,167,205,.035) 38%,rgba(255,255,255,.045) 72%,rgba(194,219,246,.07)); box-shadow:0 22px 58px rgba(0,0,0,.30),inset 0 1px 0 rgba(255,255,255,.22),inset 0 -1px 0 rgba(255,255,255,.04); backdrop-filter:blur(24px) saturate(175%); -webkit-backdrop-filter:blur(24px) saturate(175%); }
+  .country-info::before { content:""; position:absolute; z-index:0; inset:0 0 auto; height:42%; pointer-events:none; background:linear-gradient(180deg,rgba(255,255,255,.08),rgba(255,255,255,0)); }
+  .country-info > * { position:relative; z-index:1; }
+  .country-timezone-row { border-top-color:rgba(245,249,255,.16); }
+  .timezone-picker select { border-color:rgba(241,247,255,.25); background:linear-gradient(135deg,rgba(235,245,255,.16),rgba(120,151,190,.10)); box-shadow:inset 0 1px 0 rgba(255,255,255,.12); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); }
+  .welcome-form { box-sizing:border-box; padding:26px 20px 21px; border:1px solid rgba(231,241,255,.15); border-radius:26px; background:linear-gradient(145deg,rgba(228,240,255,.075),rgba(100,130,170,.035) 48%,rgba(255,255,255,.05)); box-shadow:0 18px 52px rgba(0,0,0,.18),inset 0 1px 0 rgba(255,255,255,.13); backdrop-filter:blur(16px) saturate(135%); -webkit-backdrop-filter:blur(16px) saturate(135%); }
+  .name-input { border-color:rgba(230,240,255,.26); background:linear-gradient(135deg,rgba(230,242,255,.13),rgba(100,127,163,.075)); box-shadow:inset 0 1px 0 rgba(255,255,255,.11),0 8px 24px rgba(0,0,0,.10); backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px); }
+  .name-input:focus { border-color:rgba(240,221,181,.72); background:linear-gradient(135deg,rgba(235,243,255,.18),rgba(128,153,185,.10)); box-shadow:0 0 0 3px rgba(220,195,143,.10),inset 0 1px 0 rgba(255,255,255,.17); }
+  .next-button { border-color:rgba(255,245,220,.48); background:linear-gradient(135deg,rgba(243,221,173,.88),rgba(203,174,120,.80) 50%,rgba(169,143,97,.82)); box-shadow:0 12px 34px rgba(177,145,90,.19),inset 0 1px 0 rgba(255,255,255,.55),inset 0 -1px 0 rgba(89,66,31,.16); backdrop-filter:blur(16px) saturate(145%); -webkit-backdrop-filter:blur(16px) saturate(145%); }
+  .next-button:not(:disabled):active { box-shadow:0 6px 20px rgba(177,145,90,.22),inset 0 1px 0 rgba(255,255,255,.62); }
+  html.native-liquid-glass #country-label, html.native-liquid-glass .country-info { background:rgba(214,230,250,.035); border-color:rgba(244,249,255,.18); box-shadow:inset 0 1px 0 rgba(255,255,255,.16); backdrop-filter:none; -webkit-backdrop-filter:none; }
+  @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
+    .top,.bottom,#country-label,.country-info,.welcome-form,.name-input,.next-button { background-color:rgba(11,18,29,.88); }
+  }
+  @media (max-width:360px) { .welcome-form { padding:22px 16px 18px; } }
+  /* El encabezado queda como texto limpio, sin placa ni acabado glass. */
+  .top { left:0; right:0; width:auto; max-width:none; transform:none; box-sizing:border-box; padding:calc(env(safe-area-inset-top,0px) + 28px) 24px 0; border:0; border-radius:0; background:transparent; box-shadow:none; backdrop-filter:none; -webkit-backdrop-filter:none; }
+  .bilingual { display:flex; flex-direction:column; align-items:center; }
+  .arabic-line { display:block; width:min(100%,260px); margin:7px auto 0; padding-top:5px; border-top:1px solid rgba(239,246,255,.22); color:rgba(232,239,248,.60); font:400 11px/1.35 "Noto Naskh Arabic","Noto Sans Arabic","Segoe UI",sans-serif; letter-spacing:0; direction:rtl; text-shadow:0 1px 8px rgba(0,0,0,.28); }
+  .top .arabic-line { margin-top:6px; font-size:10px; }
+  .bottom .arabic-line { margin-top:6px; font-size:10px; }
+  .country-info .arabic-line { width:100%; margin-top:4px; padding-top:4px; }
+  .country-info-name .arabic-line { margin-top:5px; }
+  .country-clock .arabic-line { font-size:clamp(17px,4.8vw,23px); line-height:1.05; }
+  .country-date .arabic-line { margin-top:6px; }
+  .country-timezone-row .bilingual { flex:1 1 auto; min-width:0; }
+  .country-timezone-row .arabic-line { width:100%; margin-top:4px; padding-top:4px; font-size:10px; }
+  .timezone-picker label.bilingual { gap:0; }
+  .timezone-picker label .arabic-line { width:100%; margin-top:5px; }
+  [dir="rtl"] .arabic-line { direction:rtl; }
+  #islamic-app { position:fixed; z-index:20; inset:0; display:flex; flex-direction:column; box-sizing:border-box; padding:calc(env(safe-area-inset-top,0px) + 18px) 18px calc(env(safe-area-inset-bottom,0px) + 78px); background:radial-gradient(circle at 50% 0%,rgba(25,40,61,.75),rgba(3,5,10,.98) 48%); color:var(--ink); opacity:0; visibility:hidden; pointer-events:none; transform:translateY(18px); transition:opacity .35s ease,visibility .35s,transform .35s ease; }
+  #islamic-app.visible { opacity:1; visibility:visible; pointer-events:auto; transform:translateY(0); }
+  .app-header { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:18px; }
+  .app-header h1 { margin:0; font:500 23px/1.15 "Avenir Next","Helvetica Neue",sans-serif; letter-spacing:.03em; }
+  .app-header p { margin:5px 0 0; color:var(--dim); font:300 11px/1.35 sans-serif; }
+  .app-settings { width:42px; height:42px; flex:0 0 42px; border:1px solid rgba(240,247,255,.20); border-radius:14px; color:#fff; background:rgba(255,255,255,.06); font-size:20px; }
+  .app-page { display:none; flex:1; min-height:0; overflow:auto; padding-bottom:10px; }
+  .app-page.active { display:block; }
+  .app-card { margin:0 0 13px; padding:16px; border:1px solid rgba(238,246,255,.16); border-radius:20px; background:linear-gradient(145deg,rgba(232,243,255,.09),rgba(91,122,163,.035) 48%,rgba(255,255,255,.045)); box-shadow:0 16px 42px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.16); backdrop-filter:blur(18px) saturate(145%); -webkit-backdrop-filter:blur(18px) saturate(145%); }
+  .app-card h2 { margin:0 0 4px; font:500 17px/1.2 sans-serif; }
+  .app-card h3 { margin:0 0 8px; color:var(--accent); font:500 10px/1.2 sans-serif; letter-spacing:.18em; text-transform:uppercase; }
+  .app-card p { margin:6px 0 0; color:var(--dim); font:300 12px/1.5 sans-serif; }
+  .prayer-list { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:6px; margin-top:13px; }
+  .prayer-item { padding:9px 3px; border:1px solid rgba(255,255,255,.10); border-radius:12px; text-align:center; background:rgba(255,255,255,.035); }
+  .prayer-item strong { display:block; color:#fff; font:500 10px/1.2 sans-serif; }
+  .prayer-item span { display:block; margin-top:5px; color:var(--accent); font:400 11px/1.2 sans-serif; }
+  .daily-dua { color:#f5f1e8; font:400 18px/1.65 "Noto Naskh Arabic","Noto Sans Arabic",serif; direction:rtl; text-align:right; }
+  .app-nav { position:fixed; z-index:21; left:12px; right:12px; bottom:calc(env(safe-area-inset-bottom,0px) + 12px); display:grid; grid-template-columns:repeat(6,1fr); gap:3px; padding:6px; border:1px solid rgba(238,246,255,.17); border-radius:19px; background:rgba(9,16,26,.82); box-shadow:0 14px 40px rgba(0,0,0,.35); backdrop-filter:blur(20px); -webkit-backdrop-filter:blur(20px); }
+  .app-nav button { min-width:0; padding:7px 2px; border:0; border-radius:12px; color:rgba(232,239,248,.68); background:transparent; font:400 9px/1.15 sans-serif; }
+  .app-nav button.active { color:#17140f; background:var(--accent); }
+  .app-nav .nav-ar { display:block; margin-top:3px; font:400 9px/1.1 sans-serif; }
+  body.app-mode #earth, body.app-mode .ui, body.app-mode #country-label, body.app-mode #country-info, body.app-mode #status, body.app-mode #continue-button, body.app-mode .space-warp { visibility:hidden; pointer-events:none; opacity:0; }
+  .calendar-head { display:flex; align-items:center; justify-content:space-between; gap:8px; text-align:center; }
+  .calendar-head h2 { margin:4px 0 0; font-size:16px; }
+  .calendar-head button { width:34px; height:34px; border:1px solid rgba(255,255,255,.18); border-radius:11px; color:#fff; background:rgba(255,255,255,.06); font-size:24px; line-height:1; }
+  .calendar-weekdays,.calendar-grid { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:4px; margin-top:14px; }
+  .calendar-weekdays div { color:var(--accent); font:500 9px/1.2 sans-serif; text-align:center; }
+  .calendar-day { position:relative; min-height:53px; padding:5px 2px 3px; border:1px solid rgba(255,255,255,.09); border-radius:9px; color:rgba(238,244,250,.75); background:rgba(255,255,255,.035); text-align:center; }
+  .calendar-day.muted { opacity:.30; }
+  .calendar-day.today { border-color:rgba(255,255,255,.85); box-shadow:inset 0 0 0 1px rgba(255,255,255,.25); }
+  .calendar-day.holiday { border-color:rgba(118,211,139,.8); background:rgba(49,146,74,.24); }
+  .calendar-day.ramadan { border-color:rgba(255,255,255,.82); background:rgba(255,255,255,.18); color:#fff; box-shadow:inset 0 0 14px rgba(255,255,255,.12); }
+  .calendar-day.eid { border-color:rgba(248,216,123,.9); background:rgba(180,132,32,.28); }
+  .calendar-day.ashura { border-color:rgba(118,182,255,.85); background:rgba(43,101,174,.28); }
+  .calendar-day.mawlid { border-color:rgba(205,143,255,.85); background:rgba(119,57,166,.27); }
+  .calendar-day.arafah { border-color:rgba(255,168,101,.9); background:rgba(170,83,31,.28); }
+  .calendar-day .gregorian { display:block; font:500 13px/1.1 sans-serif; color:#fff; }
+  .calendar-day .hijri { display:block; margin-top:5px; color:var(--accent); font:400 10px/1.1 sans-serif; }
+  .calendar-day .holiday-name { display:block; margin-top:3px; color:#b9f0c2; font:400 7px/1.1 sans-serif; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .calendar-legend { font-size:10px !important; }
+  .legend-dot { display:inline-block; width:8px; height:8px; margin:0 4px 0 10px; border-radius:50%; background:#76d38b; }
+  .legend-dot.today { background:#fff; }
+  .qibla-card { text-align:center; }
+  .qibla-stage { display:grid; place-items:center; height:275px; perspective:700px; }
+  .qibla-dial { position:relative; width:235px; height:235px; border:2px solid rgba(224,194,125,.72); border-radius:50%; background:repeating-conic-gradient(from 0deg,rgba(224,194,125,.52) 0deg 1deg,transparent 1deg 10deg),radial-gradient(circle,rgba(224,194,125,.13),rgba(2,4,10,.25) 65%); box-shadow:0 0 0 8px rgba(224,194,125,.05),0 0 0 12px rgba(224,194,125,.16),inset 0 0 35px rgba(224,194,125,.16),0 18px 48px rgba(0,0,0,.35); transition:transform .35s ease; }
+  .qibla-dial::before,.qibla-dial::after { content:""; position:absolute; inset:16px; border:1px solid rgba(224,194,125,.20); border-radius:50%; }
+  .qibla-dial::after { inset:50%; width:1px; height:92%; background:rgba(224,194,125,.14); transform:translate(-50%,-50%); border:0; border-radius:0; }
+  .qibla-north,.qibla-east,.qibla-south,.qibla-west { position:absolute; color:#f5dfaa; font:600 11px sans-serif; text-shadow:0 1px 5px #000; }
+  .qibla-north { top:7px; left:50%; transform:translateX(-50%); }
+  .qibla-east { top:50%; right:8px; transform:translateY(-50%); }
+  .qibla-south { bottom:7px; left:50%; transform:translateX(-50%); }
+  .qibla-west { top:50%; left:8px; transform:translateY(-50%); }
+  .qibla-needle { position:absolute; left:50%; top:29px; width:4px; height:92px; transform:translateX(-50%); background:linear-gradient(#fff6cf 0 48%,#a77b2d 49% 100%); clip-path:polygon(50% 0,100% 100%,50% 86%,0 100%); box-shadow:0 0 10px rgba(228,205,150,.75); }
+  html.arabic-region .app-page, html.arabic-region .app-card { direction:rtl; text-align:right; }
+  html.arabic-region .app-nav button, html.arabic-region .app-card h3, html.arabic-region .app-card h2, html.arabic-region .app-card p { text-align:center; }
+  html.arabic-region .arabic-line { display:none !important; }
+
+  /* Iqra: la app interior es Flutter; esta página solo hace de onboarding (nombre -> Tierra -> región). */
+  #islamic-app { display:none !important; }
+
+</style>
+  <script type="module" crossorigin src="./assets/index-BoyfBdxe.js"></script>
+</head>
+<body class="welcome-open">
+<canvas id="earth" aria-hidden="true"></canvas>
+<div class="ui top"><h1 id="planet-title" class="bilingual"><span class="primary-text">Select your time zone</span><span class="arabic-line" lang="ar">اختر منطقتك الزمنية</span></h1><p id="planet-subtitle" class="bilingual"><span class="primary-text">Explore Earth and choose a region.</span><span class="arabic-line" lang="ar">استكشف الأرض واختر منطقة</span></p></div>
+<div id="country-label" class="bilingual" aria-live="polite"><span class="primary-text"></span><span class="arabic-line" lang="ar"></span></div>
+<div id="status" class="bilingual" aria-live="polite"><span class="primary-text"></span><span class="arabic-line" lang="ar"></span></div>
+<aside class="country-info" id="country-info" aria-live="polite" aria-atomic="true">
+  <p class="country-info-kicker bilingual"><span class="primary-text">LOCAL TIME</span><span class="arabic-line" lang="ar">الوقت المحلي</span></p>
+  <p class="country-info-name bilingual" id="country-info-name"><span class="primary-text"></span><span class="arabic-line" lang="ar"></span></p>
+  <time class="country-clock bilingual" id="country-clock"><span class="primary-text">--:--:--</span><span class="arabic-line" lang="ar">--:--:--</span></time>
+  <p class="country-date bilingual" id="country-date"><span class="primary-text"></span><span class="arabic-line" lang="ar"></span></p>
+  <div class="country-timezone-row"><span id="country-timezone" class="bilingual"><span class="primary-text"></span><span class="arabic-line" lang="ar"></span></span><span id="country-offset"></span></div>
+  <div class="timezone-picker" id="timezone-picker" hidden><label for="country-timezone-select" class="bilingual"><span class="primary-text">Choose a time zone for this region</span><span class="arabic-line" lang="ar">اختر منطقة زمنية لهذه المنطقة</span></label><select id="country-timezone-select"></select></div>
+</aside>
+<button id="continue-button" type="button" aria-hidden="true" aria-label="Continue"><span class="continue-arrow" aria-hidden="true">&gt;</span><span class="sr-only">Continue</span></button>
+<section id="islamic-app" aria-label="Aplicación Iqra">
+  <header class="app-header"><div><h1>Iqra</h1><p id="app-greeting">Tu espacio islámico diario<br><span lang="ar">مساحتك الإسلامية اليومية</span></p></div><button class="app-settings" data-page="settings" aria-label="Ajustes">⚙</button></header>
+  <main class="app-page active" data-page="home">
+    <article class="app-card"><h3>Próximo rezo · الصلاة القادمة</h3><h2 id="next-prayer-name">Fajr · الفجر</h2><p id="next-prayer-countdown">Calculando el próximo rezo…</p><div class="prayer-list"><div class="prayer-item"><strong>Fajr</strong><span>05:30</span></div><div class="prayer-item"><strong>Dhuhr</strong><span>13:30</span></div><div class="prayer-item"><strong>Asr</strong><span>17:00</span></div><div class="prayer-item"><strong>Maghrib</strong><span>20:45</span></div><div class="prayer-item"><strong>Isha</strong><span>22:15</span></div></div></article>
+    <article class="app-card"><h3>Du’a del día · دعاء اليوم</h3><div class="daily-dua">رَبِّ زِدْنِي عِلْمًا</div><p>“Señor mío, aumenta mi conocimiento.”<br>Corán 20:114 · fuente pendiente de integrar en la biblioteca verificada.</p></article>
+    <article class="app-card"><h3>Dato islámico · معلومة إسلامية</h3><h2>Conocimiento con referencia</h2><p>Las tarjetas de conocimiento se incorporarán desde una colección revisada, con fuente visible y sin atribuciones no verificadas.</p></article>
+  </main>
+  <main class="app-page" data-page="calendar"><article class="app-card calendar-card"><div class="calendar-head"><button id="calendar-prev" type="button" aria-label="Mes anterior">‹</button><div><h3>Calendario Hijri · التقويم الهجري</h3><h2 id="hijri-month-title">Calculando…</h2></div><button id="calendar-next" type="button" aria-label="Mes siguiente">›</button></div><div class="calendar-weekdays" id="calendar-weekdays"></div><div class="calendar-grid" id="calendar-grid"></div><p class="calendar-legend"><span class="legend-dot holiday"></span> Festividad <span class="legend-dot today"></span> Hoy</p></article></main>
+  <main class="app-page" data-page="quran"><article class="app-card"><h3>Corán / Mushaf · القرآن الكريم</h3><h2>Lectura del Mushaf</h2><p>Esta sección se conectará a una fuente Uthmani verificada y legalmente distribuible antes de mostrar texto coránico completo.</p></article></main>
+  <main class="app-page" data-page="hadith"><article class="app-card"><h3>Hadices y Du’as · الأحاديث والأدعية</h3><h2>Biblioteca verificada</h2><p>Se incorporarán colecciones con referencia, fuente y grado de autenticidad documentados.</p></article></main>
+  <main class="app-page" data-page="qibla"><article class="app-card qibla-card"><h3>Qibla · القبلة</h3><div class="qibla-stage"><div class="qibla-dial" id="qibla-dial"><div class="qibla-north">N</div><div class="qibla-east">E</div><div class="qibla-south">S</div><div class="qibla-west">W</div><div class="qibla-needle"></div></div></div><h2 id="qibla-bearing">Calculando dirección…</h2><p id="qibla-status">La ubicación y la orientación del teléfono se solicitan al entrar por primera vez en la aplicación.</p></article></main>
+  <main class="app-page" data-page="settings"><article class="app-card"><h3>Ajustes · الإعدادات</h3><h2>Preferencias de Iqra</h2><p>Idioma, ciudad, método de cálculo, notificaciones y privacidad se configurarán desde aquí.</p></article></main>
+  <nav class="app-nav" aria-label="Navegación principal"><button class="active" data-page="home">Inicio<span class="nav-ar">الرئيسية</span></button><button data-page="calendar">Calendario<span class="nav-ar">التقويم</span></button><button data-page="quran">Corán<span class="nav-ar">القرآن</span></button><button data-page="hadith">Hadices<span class="nav-ar">الأحاديث</span></button><button data-page="qibla">Qibla<span class="nav-ar">القبلة</span></button><button data-page="settings">Ajustes<span class="nav-ar">الإعدادات</span></button></nav>
+</section>
+<section class="welcome" id="welcome" aria-labelledby="welcome-title">
+  <div class="welcome-content">
+    <img class="brand-mark" src="./iqra-mark.png" alt="Caligrafía de Iqra">
+    <p class="brand-name bilingual"><span class="primary-text">IQRA</span><span class="arabic-line" lang="ar">اقرأ</span></p>
+    <form class="welcome-form" id="welcome-form" novalidate>
+      <h1 id="welcome-title" class="bilingual"><span class="primary-text">Enter your name</span><span class="arabic-line" lang="ar">أدخل اسمك</span></h1>
+      <p class="bilingual"><span class="primary-text">What would you like us to call you?</span><span class="arabic-line" lang="ar">كيف تحب أن نناديك؟</span></p>
+      <input class="name-input" id="user-name" name="name" type="text" autocomplete="given-name" enterkeyhint="go" maxlength="40" placeholder="Your name" aria-label="Your name" required>
+      <button class="next-button" id="next-button" type="submit" disabled><span class="bilingual"><span class="primary-text">Next</span><span class="arabic-line" lang="ar">التالي</span></span><span class="button-arrow" aria-hidden="true">→</span></button>
+      <p class="privacy-note bilingual"><span class="primary-text">Your name is stored only on this device.</span><span class="arabic-line" lang="ar">يُحفظ اسمك على هذا الجهاز فقط</span></p>
+      <div class="welcome-error bilingual" id="welcome-error" aria-live="polite"><span class="primary-text"></span><span class="arabic-line" lang="ar"></span></div>
+    </form>
+  </div>
+</section>
+<div class="space-warp" aria-hidden="true"></div>
+</body>
+</html>

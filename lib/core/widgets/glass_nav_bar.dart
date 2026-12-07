@@ -1,0 +1,166 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import '../theme/app_theme.dart';
+
+class GlassNavItem {
+  final IconData icon;
+  final IconData selectedIcon;
+  final String label; // solo para accesibilidad (lectores de pantalla)
+  const GlassNavItem(this.icon, this.selectedIcon, this.label);
+}
+
+const _navigationChannel = MethodChannel('iqra/liquid_glass');
+
+Future<void> setNativeNavigationVisible(bool visible) => _navigationChannel
+    .invokeMethod<void>('setNavigationVisible', {'visible': visible})
+    .catchError((_) {});
+
+/// Cuenta las pantallas que se superponen al shell (Ajustes, Onboarding). El cristal
+/// nativo de la barra solo se ve cuando no hay ninguna: así queda bien aunque se salga
+/// de Ajustes con `go` (borrar datos, cambiar región) en vez de con `pop`.
+class NativeNavGate {
+  static int _holds = 0;
+  static void hold() {
+    _holds++;
+    _apply();
+  }
+
+  static void release() {
+    if (_holds > 0) _holds--;
+    _apply();
+  }
+
+  static void _apply() => setNativeNavigationVisible(_holds == 0);
+}
+
+/// Barra de navegación transparente: el cristal real lo dibuja el
+/// AndroidLiquidGlassView nativo por encima de este contenido.
+class GlassNavBar extends StatefulWidget {
+  final int selectedIndex;
+  final ValueChanged<int> onSelected;
+  final List<GlassNavItem> items;
+
+  const GlassNavBar({
+    super.key,
+    required this.selectedIndex,
+    required this.onSelected,
+    required this.items,
+  });
+
+  @override
+  State<GlassNavBar> createState() => _GlassNavBarState();
+}
+
+class _GlassNavBarState extends State<GlassNavBar> {
+  static const _channel = _navigationChannel;
+  int? _lastIndex;
+  int? _lastCount;
+
+  void _syncSelection(int index, int count) {
+    if (_lastIndex == index && _lastCount == count) return;
+    _lastIndex = index;
+    _lastCount = count;
+    _channel
+        .invokeMethod<void>('setSelectedIndex', {
+          'index': index,
+          'count': count,
+        })
+        .catchError((_) {});
+  }
+
+  void _syncDrag({
+    required bool active,
+    required double position,
+    required int count,
+  }) {
+    _channel
+        .invokeMethod<void>('setLensDrag', {
+          'active': active,
+          'position': position.clamp(0.0, 1.0),
+          'count': count,
+        })
+        .catchError((_) {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final n = widget.items.length;
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    _syncSelection(widget.selectedIndex, n);
+
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
+        child: SizedBox(
+          height: 60,
+          child: LayoutBuilder(
+            builder: (context, box) {
+              final itemWidth = box.maxWidth / n;
+
+              int indexAt(double x) {
+                final slot = (x / itemWidth).floor().clamp(0, n - 1);
+                return rtl ? n - 1 - slot : slot;
+              }
+
+              void follow(double x) {
+                final localX = x.clamp(0.0, box.maxWidth);
+                _syncDrag(
+                  active: true,
+                  position: box.maxWidth == 0 ? 0 : localX / box.maxWidth,
+                  count: n,
+                );
+                final index = indexAt(localX);
+                if (index != widget.selectedIndex) {
+                  HapticFeedback.selectionClick();
+                  widget.onSelected(index);
+                }
+              }
+
+              void endDrag() => _syncDrag(active: false, position: 0, count: n);
+
+              return GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTapUp:
+                    (details) =>
+                        widget.onSelected(indexAt(details.localPosition.dx)),
+                onLongPressStart: (details) {
+                  HapticFeedback.mediumImpact();
+                  follow(details.localPosition.dx);
+                },
+                onLongPressMoveUpdate:
+                    (details) => follow(details.localPosition.dx),
+                onLongPressEnd: (_) => endDrag(),
+                onLongPressCancel: endDrag,
+                child: Row(
+                  children: [
+                    for (var i = 0; i < n; i++)
+                      Expanded(
+                        child: Semantics(
+                          button: true,
+                          selected: i == widget.selectedIndex,
+                          label: widget.items[i].label,
+                          child: Center(
+                            child: Icon(
+                              i == widget.selectedIndex
+                                  ? widget.items[i].selectedIcon
+                                  : widget.items[i].icon,
+                              size: i == widget.selectedIndex ? 27 : 25,
+                              color:
+                                  i == widget.selectedIndex
+                                      ? AppColors.goldLight
+                                      : AppColors.text2,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}
