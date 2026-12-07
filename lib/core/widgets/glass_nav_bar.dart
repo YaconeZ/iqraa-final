@@ -55,15 +55,18 @@ class _GlassNavBarState extends State<GlassNavBar> {
   static const _channel = _navigationChannel;
   int? _lastIndex;
   int? _lastCount;
+  bool? _lastRtl;
 
-  void _syncSelection(int index, int count) {
-    if (_lastIndex == index && _lastCount == count) return;
+  void _syncSelection(int index, int count, bool rtl) {
+    if (_lastIndex == index && _lastCount == count && _lastRtl == rtl) return;
     _lastIndex = index;
     _lastCount = count;
+    _lastRtl = rtl;
     _channel
         .invokeMethod<void>('setSelectedIndex', {
           'index': index,
           'count': count,
+          'rtl': rtl,
         })
         .catchError((_) {});
   }
@@ -72,12 +75,14 @@ class _GlassNavBarState extends State<GlassNavBar> {
     required bool active,
     required double position,
     required int count,
+    required bool rtl,
   }) {
     _channel
         .invokeMethod<void>('setLensDrag', {
           'active': active,
           'position': position.clamp(0.0, 1.0),
           'count': count,
+          'rtl': rtl,
         })
         .catchError((_) {});
   }
@@ -86,7 +91,7 @@ class _GlassNavBarState extends State<GlassNavBar> {
   Widget build(BuildContext context) {
     final n = widget.items.length;
     final rtl = Directionality.of(context) == TextDirection.rtl;
-    _syncSelection(widget.selectedIndex, n);
+    _syncSelection(widget.selectedIndex, n, rtl);
 
     return SafeArea(
       top: false,
@@ -109,6 +114,7 @@ class _GlassNavBarState extends State<GlassNavBar> {
                   active: true,
                   position: box.maxWidth == 0 ? 0 : localX / box.maxWidth,
                   count: n,
+                  rtl: rtl,
                 );
                 final index = indexAt(localX);
                 if (index != widget.selectedIndex) {
@@ -117,7 +123,7 @@ class _GlassNavBarState extends State<GlassNavBar> {
                 }
               }
 
-              void endDrag() => _syncDrag(active: false, position: 0, count: n);
+              void endDrag() => _syncDrag(active: false, position: 0, count: n, rtl: rtl);
 
               return GestureDetector(
                 behavior: HitTestBehavior.opaque,
@@ -133,26 +139,34 @@ class _GlassNavBarState extends State<GlassNavBar> {
                 onLongPressEnd: (_) => endDrag(),
                 onLongPressCancel: endDrag,
                 child: Row(
+                  // Make the visual order explicit. The logical index remains
+                  // stable while Arabic mirrors the destinations on screen.
+                  textDirection: TextDirection.ltr,
                   children: [
-                    for (var i = 0; i < n; i++)
-                      Expanded(
-                        child: Semantics(
-                          button: true,
-                          selected: i == widget.selectedIndex,
-                          label: widget.items[i].label,
-                          child: Center(
-                            child: Icon(
-                              i == widget.selectedIndex
-                                  ? widget.items[i].selectedIcon
-                                  : widget.items[i].icon,
-                              size: i == widget.selectedIndex ? 27 : 25,
-                              color:
+                    for (var slot = 0; slot < n; slot++)
+                      Builder(
+                        builder: (context) {
+                          final i = rtl ? n - 1 - slot : slot;
+                          return Expanded(
+                            child: Semantics(
+                              button: true,
+                              selected: i == widget.selectedIndex,
+                              label: widget.items[i].label,
+                              child: Center(
+                                child: Icon(
                                   i == widget.selectedIndex
-                                      ? AppColors.goldLight
-                                      : AppColors.text2,
+                                      ? widget.items[i].selectedIcon
+                                      : widget.items[i].icon,
+                                  size: i == widget.selectedIndex ? 27 : 25,
+                                  color:
+                                      i == widget.selectedIndex
+                                          ? AppColors.goldLight
+                                          : AppColors.text2,
+                                ),
+                              ),
                             ),
-                          ),
-                        ),
+                          );
+                        },
                       ),
                   ],
                 ),

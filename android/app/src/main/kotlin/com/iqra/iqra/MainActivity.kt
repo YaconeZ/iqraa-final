@@ -33,6 +33,7 @@ class MainActivity : FlutterActivity() {
     private var selectionLens: LiquidGlassView? = null
     private var selectedIndex = 0
     private var itemCount = 5
+    private var isRtl = false
     private var lensDragging = false
     private var dragFraction: Float? = null
     private var navigationVisible = true
@@ -58,12 +59,14 @@ class MainActivity : FlutterActivity() {
                     "setSelectedIndex" -> {
                         selectedIndex = call.argument<Int>("index") ?: 0
                         itemCount = (call.argument<Int>("count") ?: 5).coerceAtLeast(1)
+                        isRtl = call.argument<Boolean>("rtl") ?: false
                         if (!lensDragging) updateSelectionLens()
                         result.success(null)
                     }
                     "setLensDrag" -> {
                         lensDragging = call.argument<Boolean>("active") ?: false
                         itemCount = (call.argument<Int>("count") ?: itemCount).coerceAtLeast(1)
+                        isRtl = call.argument<Boolean>("rtl") ?: isRtl
                         dragFraction = call.argument<Double>("position")?.toFloat()?.coerceIn(0f, 1f)
                         selectionLens?.animate()
                             ?.scaleX(if (lensDragging) 1.04f else 1.0f)
@@ -239,9 +242,12 @@ class MainActivity : FlutterActivity() {
         lp.width = lensWidth.toInt()
         lp.height = lensHeight.toInt()
         val center = if (lensDragging && dragFraction != null) {
+            // Drag position is already a visual left-to-right coordinate.
             bar.left + barWidth * dragFraction!!
         } else {
-            bar.left + slotWidth * (selectedIndex + 0.5f)
+            // Selected indices are logical; mirror their slot in RTL.
+            val visualIndex = if (isRtl) itemCount - 1 - selectedIndex else selectedIndex
+            bar.left + slotWidth * (visualIndex + 0.5f)
         }
         lp.leftMargin = (center - lensWidth / 2f).toInt()
         lp.topMargin = bar.top + dp(6f).toInt()
