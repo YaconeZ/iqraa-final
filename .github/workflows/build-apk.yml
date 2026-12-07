@@ -49,6 +49,15 @@ jobs:
       - name: Run tests
         run: flutter test
 
+      - name: Patch legacy InAppWebView ProGuard rule
+        run: |
+          PUB_CACHE_DIR="${PUB_CACHE:-$HOME/.pub-cache}"
+          find "$PUB_CACHE_DIR/hosted/pub.dev" \
+            -path "*/flutter_inappwebview_android-*/android/build.gradle" \
+            -print0 | xargs -0 -r sed -i \
+            's/proguard-android\.txt/proguard-android-optimize.txt/g'
+
+
       - name: Build ARM64 release APK
         run: flutter build apk --release --target-platform android-arm64 --split-per-abi
 
