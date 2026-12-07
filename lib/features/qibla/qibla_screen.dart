@@ -17,7 +17,6 @@ class QiblaScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final t = AppLocalizations.of(context)!;
     final geo = ref.watch(geoProvider);
     // El fondo (imagen) lo dibuja el shell a pantalla completa; aquí solo el contenido.
     return geo.when(
@@ -28,49 +27,23 @@ class QiblaScreen extends ConsumerWidget {
         child: LocationNeeded(onRetry: () => ref.invalidate(geoProvider)),
       ),
       data: (p) {
-        // Rumbo y distancia: cálculo local, una sola vez por ubicación.
         final bearing = qiblaBearing(p.lat, p.lng);
-        final km = distanceToKaabaKm(p.lat, p.lng).round();
-        return ListView(
-          padding: pagePadding(context),
-          children: [
-            Center(
-              child: Text(
-                t.qiblaDirection,
-                style: const TextStyle(color: AppColors.text2),
-              ),
-            ),
-            Center(
-              child: Text(
-                '${bearing.toStringAsFixed(1)}°',
-                style: const TextStyle(fontSize: 36, color: AppColors.gold),
-              ),
-            ),
-            const SizedBox(height: 16),
-            _Dial(bearing: bearing),
-            const SizedBox(height: 16),
-            Center(
-              child: Text(
-                t.distanceToMecca(km.toString()),
-                style: const TextStyle(color: AppColors.text2),
-              ),
-            ),
-            if (p.name != null)
-              Center(
-                child: Text(
-                  p.name!,
-                  style: const TextStyle(color: AppColors.text2, fontSize: 12),
+        return Center(
+          child: Padding(
+            padding: pagePadding(context),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                _Dial(bearing: bearing),
+                const SizedBox(height: 18),
+                const Text(
+                  'El qibla siempre señala hacia la Kaaba',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: AppColors.text2, fontSize: 11),
                 ),
-              ),
-            Padding(
-              padding: const EdgeInsets.only(top: 12),
-              child: Text(
-                t.compassNote,
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: AppColors.text2, fontSize: 11),
-              ),
+              ],
             ),
-          ],
+          ),
         );
       },
     );
