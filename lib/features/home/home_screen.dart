@@ -11,6 +11,7 @@ import '../../core/prayer_service.dart';
 import '../../core/settings_provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_card.dart';
+import '../../core/widgets/glass_nav_bar.dart';
 import '../../core/widgets/page_insets.dart';
 import '../../l10n/app_localizations.dart';
 import 'daily_story_card.dart';
