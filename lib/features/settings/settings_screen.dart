@@ -29,7 +29,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   @override
   void initState() {
     super.initState();
-    NativeNavGate.hold(); // oculta el cristal nativo de la barra mientras Ajustes está abierto
+    // El overlay ya se oculta y se espera antes de iniciar la navegación a Ajustes.
     final s = ref.read(settingsProvider);
     _name = TextEditingController(text: s.manualName);
     _lat = TextEditingController(text: s.manualLat?.toString() ?? '');

@@ -20,17 +20,17 @@ Future<void> setNativeNavigationVisible(bool visible) => _navigationChannel
 /// de Ajustes con `go` (borrar datos, cambiar región) en vez de con `pop`.
 class NativeNavGate {
   static int _holds = 0;
-  static void hold() {
+  static Future<void> hold() {
     _holds++;
-    _apply();
+    return _apply();
   }
 
-  static void release() {
+  static Future<void> release() {
     if (_holds > 0) _holds--;
-    _apply();
+    return _apply();
   }
 
-  static void _apply() => setNativeNavigationVisible(_holds == 0);
+  static Future<void> _apply() => setNativeNavigationVisible(_holds == 0);
 }
 
 /// Barra de navegación transparente: el cristal real lo dibuja el

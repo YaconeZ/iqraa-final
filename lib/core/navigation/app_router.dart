@@ -154,7 +154,12 @@ class _Shell extends ConsumerWidget {
             IconButton(
               icon: const Icon(Icons.settings_outlined),
               tooltip: t.settings,
-              onPressed: () => context.push('/settings'),
+              onPressed: () async {
+                // Ocultar el overlay y esperar a la respuesta nativa antes de
+                // comenzar la transición: evita que Liquid Glass parpadee.
+                await NativeNavGate.hold();
+                if (context.mounted) context.push('/settings');
+              },
             ),
           ],
         ),
