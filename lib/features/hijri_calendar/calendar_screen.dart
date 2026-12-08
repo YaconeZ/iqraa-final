@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -100,6 +102,13 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
 
     return Stack(
       children: [
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          height: safeTop + 80,
+          child: const IgnorePointer(child: _NightSky()),
+        ),
         Positioned(
           top: safeTop - 14,
           left: 0,
@@ -397,20 +406,19 @@ class _FixedMoonBackdrop extends StatelessWidget {
     return IgnorePointer(
       child: Center(
         child: RepaintBoundary(
-          child: ImageFiltered(
-            imageFilter: ui.ImageFilter.blur(sigmaX: 1.2, sigmaY: 1.2),
-            child: Image.asset(
-              asset,
-              width: 200,
-              height: 200,
-              fit: BoxFit.contain,
-              // Se decodifica al tamaño mostrado (no ~1000 px): menos memoria y sin tirones.
-              cacheWidth: (200 * MediaQuery.devicePixelRatioOf(context)).round(),
-              gaplessPlayback: true,
-              filterQuality: FilterQuality.medium,
-              color: Colors.white.withOpacity(0.62),
-              colorBlendMode: BlendMode.modulate,
-            ),
+          // Nítida: sin desenfoque y decodificada a la resolución real de la
+          // pantalla (200 px lógicos × densidad), con filtrado de alta calidad.
+          child: Image.asset(
+            asset,
+            width: 200,
+            height: 200,
+            fit: BoxFit.contain,
+            cacheWidth: (200 * MediaQuery.devicePixelRatioOf(context)).round(),
+            gaplessPlayback: true,
+            filterQuality: FilterQuality.high,
+            isAntiAlias: true,
+            color: Colors.white.withOpacity(0.82),
+            colorBlendMode: BlendMode.modulate,
           ),
         ),
       ),
@@ -460,6 +468,9 @@ class _CalendarGrid extends StatelessWidget {
         ),
         const SizedBox(height: 4),
         GridView.builder(
+          // Sin esto, GridView añade el margen de la barra de estado y de la
+          // barra de navegación: era el gran hueco arriba y abajo de los días.
+          padding: EdgeInsets.zero,
           itemCount: weekCount * 7,
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
@@ -693,4 +704,183 @@ class _SelectedDay extends StatelessWidget {
       ],
     );
   }
+}
+
+
+/// Cielo nocturno sobre el calendario: estrellas que titilan suavemente y una
+/// estrella fugaz de vez en cuando. Optimizado: el titileo se pinta a ~11 fps,
+/// la estrella fugaz a 60 fps solo mientras cruza (≈1 s cada 7–15 s), y todo se
+/// detiene con la pestaña oculta o la app en segundo plano.
+class _NightSky extends StatefulWidget {
+  const _NightSky();
+
+  @override
+  State<_NightSky> createState() => _NightSkyState();
+}
+
+class _Star {
+  final double x, y, r, phase, speed;
+  const _Star(this.x, this.y, this.r, this.phase, this.speed);
+}
+
+class _NightSkyState extends State<_NightSky>
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+  static final List<_Star> _stars = () {
+    final rnd = math.Random(213);
+    return List.generate(30, (_) {
+      // Menos densidad en el centro superior, donde está el logotipo.
+      var x = rnd.nextDouble();
+      final y = 0.06 + rnd.nextDouble() * 0.9;
+      if ((x - 0.5).abs() < 0.14 && y < 0.55) x += x < 0.5 ? -0.16 : 0.16;
+      return _Star(
+        x.clamp(0.02, 0.98),
+        y,
+        0.5 + rnd.nextDouble() * 1.3,
+        rnd.nextDouble() * math.pi * 2,
+        0.6 + rnd.nextDouble() * 1.4,
+      );
+    });
+  }();
+
+  final _rnd = math.Random();
+  final _time = ValueNotifier<double>(0);
+  late final AnimationController _shot = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 950),
+  );
+  Timer? _twinkle, _nextShot;
+  bool _visible = true, _foreground = true;
+  Offset _shotFrom = Offset.zero;
+  double _shotAngle = 0.5;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _visible = TickerMode.of(context);
+    _sync();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _foreground = state == AppLifecycleState.resumed;
+    _sync();
+  }
+
+  void _sync() {
+    final run = _visible && _foreground;
+    if (run) {
+      _twinkle ??= Timer.periodic(const Duration(milliseconds: 90), (_) {
+        _time.value += 0.09;
+      });
+      _nextShot ??= _schedule();
+    } else {
+      _twinkle?.cancel();
+      _twinkle = null;
+      _nextShot?.cancel();
+      _nextShot = null;
+      _shot.stop();
+    }
+  }
+
+  Timer _schedule() => Timer(Duration(milliseconds: 7000 + _rnd.nextInt(8000)), () {
+        if (!mounted) return;
+        _shotFrom = Offset(0.15 + _rnd.nextDouble() * 0.6, 0.05 + _rnd.nextDouble() * 0.3);
+        _shotAngle = (0.35 + _rnd.nextDouble() * 0.35) * (_rnd.nextBool() ? 1 : -1);
+        _shot.forward(from: 0);
+        _nextShot = _schedule();
+      });
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _twinkle?.cancel();
+    _nextShot?.cancel();
+    _shot.dispose();
+    _time.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => RepaintBoundary(
+        child: CustomPaint(
+          size: Size.infinite,
+          painter: _NightSkyPainter(
+            stars: _stars,
+            time: _time,
+            shot: _shot,
+            shotFrom: () => _shotFrom,
+            shotAngle: () => _shotAngle,
+          ),
+        ),
+      );
+}
+
+class _NightSkyPainter extends CustomPainter {
+  final List<_Star> stars;
+  final ValueNotifier<double> time;
+  final AnimationController shot;
+  final Offset Function() shotFrom;
+  final double Function() shotAngle;
+
+  _NightSkyPainter({
+    required this.stars,
+    required this.time,
+    required this.shot,
+    required this.shotFrom,
+    required this.shotAngle,
+  }) : super(repaint: Listenable.merge([time, shot]));
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final t = time.value;
+    final dot = Paint()..isAntiAlias = true;
+    final ray = Paint()
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = 0.8;
+    for (final s in stars) {
+      final a = 0.25 + 0.6 * (0.5 + 0.5 * math.sin(t * s.speed + s.phase));
+      final c = Offset(s.x * size.width, s.y * size.height);
+      dot.color = const Color(0xFFEFF6FF).withOpacity(a);
+      canvas.drawCircle(c, s.r, dot);
+      if (s.r > 1.35) {
+        // Destello en cruz, como las estrellas del logotipo.
+        final l = s.r * 3.2;
+        ray.color = const Color(0xFFEFF6FF).withOpacity(a * 0.55);
+        canvas.drawLine(c - Offset(l, 0), c + Offset(l, 0), ray);
+        canvas.drawLine(c - Offset(0, l), c + Offset(0, l), ray);
+      }
+    }
+
+    if (shot.isAnimating) {
+      final p = Curves.easeOutCubic.transform(shot.value);
+      final fade = math.sin(math.pi * shot.value);
+      final ang = shotAngle();
+      final dir = Offset(math.cos(ang.abs()) * ang.sign, math.sin(ang.abs()));
+      final start = Offset(shotFrom().dx * size.width, shotFrom().dy * size.height);
+      final head = start + dir * (size.width * 0.45 * p);
+      final tail = head - dir * 70;
+      final trail = Paint()
+        ..strokeCap = StrokeCap.round
+        ..strokeWidth = 1.6
+        ..shader = ui.Gradient.linear(tail, head, [
+          const Color(0x00FFFFFF),
+          Color.fromRGBO(255, 244, 214, 0.9 * fade),
+        ]);
+      canvas.drawLine(tail, head, trail);
+      canvas.drawCircle(
+        head,
+        1.8,
+        Paint()..color = Colors.white.withOpacity(fade),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_NightSkyPainter old) => false;
 }
