@@ -272,8 +272,10 @@ class _PrayerDashboardCardState extends State<_PrayerDashboardCard>
     return AppCard(
       radius: 32,
       tint: const Color(0x22D9F1FF),
-      nativeGlass: true,
-      glassId: 'prayer_dashboard',
+      // Mantener una sola superficie Liquid Glass nativa activa (la barra).
+      // En algunos dispositivos ARM64, crear otra región nativa al volver a
+      // Inicio puede cerrar la aplicación durante el cambio de rama.
+      nativeGlass: false,
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
