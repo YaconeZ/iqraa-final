@@ -114,7 +114,7 @@ class _BranchStack extends StatelessWidget {
                         ? const Duration(milliseconds: 320)
                         : Duration.zero,
                 curve: Curves.easeOutCubic,
-                child: children[i],
+                child: RepaintBoundary(child: children[i]),
               ),
             ),
           ),
@@ -128,6 +128,9 @@ class _Shell extends ConsumerWidget {
   const _Shell({required this.shell});
 
   void _swipe(BuildContext context, WidgetRef ref, DragEndDetails d) {
+    // El calendario tiene su propio gesto para cambiar de mes; el shell no
+    // debe interpretarlo también como un cambio de sección.
+    if (shell.currentIndex == 1) return;
     if (!ref.read(swipeNavEnabledProvider)) return;
     final v = d.primaryVelocity ?? 0;
     if (v.abs() < 400) return;

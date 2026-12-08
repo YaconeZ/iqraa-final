@@ -36,10 +36,10 @@ class QiblaScreen extends ConsumerWidget {
               children: [
                 _Dial(bearing: bearing),
                 const SizedBox(height: 18),
-                const Text(
-                  'El qibla siempre señala hacia la Kaaba',
+                Text(
+                  AppLocalizations.of(context)!.qiblaKaabaNote,
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: AppColors.text2, fontSize: 11),
+                  style: const TextStyle(color: AppColors.text2, fontSize: 11),
                 ),
               ],
             ),
@@ -161,10 +161,10 @@ class _DialState extends State<_Dial> with WidgetsBindingObserver {
                     ),
                     SmoothRotation(
                       degrees: -h,
-                      child: CustomPaint(
-                        size: const Size.square(250),
-                        painter: const _CompassTicksPainter(),
-                      ),
+                      child: const RepaintBoundary(child: CustomPaint(
+                        size: Size.square(250),
+                        painter: _CompassTicksPainter(),
+                      )),
                     ),
                     SmoothRotation(
                       degrees: widget.bearing - h,

@@ -145,6 +145,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get qiblaAligned => 'أنت متجه نحو القبلة';
 
   @override
+  String get qiblaKaabaNote => 'القبلة تشير دائمًا نحو الكعبة';
+
+  @override
   String get compassNote =>
       'تستخدم البوصلة الشمال المغناطيسي وقد يوجد خطأ بضع درجات. ابتعد عن المعادن والمغناطيس.';
 

@@ -103,15 +103,10 @@ class MainActivity : FlutterActivity() {
                             glassRegions.remove(id)
                             val root = findViewById<ViewGroup>(android.R.id.content)
                             root?.findViewWithTag<View>("$REGION_TAG:$id")?.let { glass ->
-                                // No retirar el RenderNode durante el mismo frame en el que
-                                // AndroidLiquidGlassView puede estar capturando Flutter. Ocultar
-                                // primero evita el cierre nativo observado al cambiar de rama.
+                                // No retirar el RenderNode mientras AndroidLiquidGlassView puede
+                                // estar capturando Flutter. Mantenerlo oculto permite reutilizarlo
+                                // y evita el cierre nativo observado al cambiar de mes o de rama.
                                 glass.visibility = View.GONE
-                                root.post {
-                                    if (!glassRegions.containsKey(id) && glass.parent === root) {
-                                        root.removeView(glass)
-                                    }
-                                }
                             }
                         }
                         result.success(null)
@@ -138,7 +133,9 @@ class MainActivity : FlutterActivity() {
             setCornerRadius(dp(30f))
             setRefractionHeight(dp(10f))
             setRefractionOffset(dp(18f))
-            setBlurRadius(2.0f)
+            // El fondo queda algo más desenfocado; los iconos siguen siendo
+            // widgets Flutter independientes por encima de esta capa.
+            setBlurRadius(4.0f)
             setDispersion(0.10f)
             setTintColorRed(0.82f)
             setTintColorGreen(0.90f)
@@ -168,7 +165,7 @@ class MainActivity : FlutterActivity() {
             setCornerRadius(dp(24f))
             setRefractionHeight(dp(8f))
             setRefractionOffset(dp(16f))
-            setBlurRadius(1.5f)
+            setBlurRadius(2.0f)
             setDispersion(0.08f)
             setTintColorRed(0.86f)
             setTintColorGreen(0.93f)

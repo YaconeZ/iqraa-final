@@ -1,0 +1,4 @@
+Moon phase photographs adapted from NASA Scientific Visualization Studio, Moon Phase and Libration (2021), ID 4874.
+Source: https://svs.gsfc.nasa.gov/4874/
+The images were cropped and the external black background was made transparent for use in the Iqra calendar.
+Credit: NASA's Scientific Visualization Studio; visualizer Ernie Wright, producer David Ladd, scientific consulting Noah Petro.

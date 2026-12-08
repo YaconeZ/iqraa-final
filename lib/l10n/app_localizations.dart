@@ -353,6 +353,12 @@ abstract class AppLocalizations {
   /// **'Estás orientado hacia la Qibla'**
   String get qiblaAligned;
 
+  /// No description provided for @qiblaKaabaNote.
+  ///
+  /// In es, this message translates to:
+  /// **'La qibla siempre señala hacia la Kaaba'**
+  String get qiblaKaabaNote;
+
   /// No description provided for @compassNote.
   ///
   /// In es, this message translates to:

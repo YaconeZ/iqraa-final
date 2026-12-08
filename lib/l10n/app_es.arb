@@ -57,6 +57,7 @@
   "compassUnavailable": "Este dispositivo no tiene brújula (magnetómetro).",
   "compassCalibrate": "Lecturas poco fiables. Mueve el teléfono dibujando un 8 para calibrar.",
   "qiblaAligned": "Estás orientado hacia la Qibla",
+  "qiblaKaabaNote": "La qibla siempre señala hacia la Kaaba",
   "compassNote": "La brújula usa el norte magnético; puede haber unos grados de error. Aléjate de metales e imanes.",
   "pending": "Sección pendiente",
   "pendingQuran": "El Corán se añadirá más adelante, cuando se integre una fuente coránica verificada y con licencia. No se muestra texto hasta entonces.",

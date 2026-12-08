@@ -7,6 +7,10 @@ class MoonInfo {
   final double illumination; // 0..1
   final double phase; // 0 = nueva, 0.5 = llena
   MoonInfo(this.ageDays, this.illumination, this.phase);
+
+  /// Índice de la imagen más cercana de la tira de ocho fases.
+  /// El redondeo hace que la luna nueva ocupe también el final del ciclo.
+  int get phaseIndex => ((phase * 8).round()) % 8;
 }
 
 const synodicMonth = 29.530588853;

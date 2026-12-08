@@ -213,10 +213,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     return AppBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        extendBodyBehindAppBar: true,
+        // El contenido empieza bajo la barra superior y se recorta ahí: al
+        // desplazar, nada queda superpuesto al título ni al botón de volver.
+        extendBodyBehindAppBar: false,
         appBar: AppBar(title: Text(t.settings)),
         body: ListView(
-          padding: pagePadding(context, bottom: 32),
+          padding: pagePadding(context, top: 8, bottom: 40),
           children: [
             // ---- General ----
             _group(t.sectionGeneral, [
@@ -558,7 +560,7 @@ class _Row extends StatelessWidget {
                 ),
             ]),
           ),
-          if (trailing != null) trailing!,
+          if (trailing != null) ...[const SizedBox(width: 8), trailing!],
         ]),
       ),
     );
@@ -581,7 +583,7 @@ class _Block extends StatelessWidget {
             _IconBox(icon),
             const SizedBox(width: 12),
             Expanded(child: Text(title, style: const TextStyle(fontSize: 16))),
-            if (trailing != null) trailing!,
+            if (trailing != null) ...[const SizedBox(width: 8), trailing!],
           ]),
           const SizedBox(height: 14),
           child,
@@ -610,8 +612,10 @@ class _Stepper extends StatelessWidget {
         ),
         SizedBox(
           width: 64,
-          child: Center(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
             child: Text(label,
+                maxLines: 1,
                 style: TextStyle(
                     color: highlighted ? AppColors.goldLight : AppColors.text,
                     fontWeight: highlighted ? FontWeight.w600 : FontWeight.normal)),

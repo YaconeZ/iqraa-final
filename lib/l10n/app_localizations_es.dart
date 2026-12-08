@@ -147,6 +147,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get qiblaAligned => 'Estás orientado hacia la Qibla';
 
   @override
+  String get qiblaKaabaNote => 'La qibla siempre señala hacia la Kaaba';
+
+  @override
   String get compassNote =>
       'La brújula usa el norte magnético; puede haber unos grados de error. Aléjate de metales e imanes.';
 

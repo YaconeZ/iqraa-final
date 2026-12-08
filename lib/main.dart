@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'core/navigation/app_router.dart';
 import 'core/settings_provider.dart';
@@ -24,6 +25,9 @@ Future<void> main() async {
   ));
   await GlassShader.init();
   final prefs = await SharedPreferences.getInstance();
+  // La historia diaria usa Amiri: se pide ya, en segundo plano, para que no
+  // haya salto de fuente ni tirón al abrir Inicio.
+  GoogleFonts.pendingFonts([GoogleFonts.amiri()]).catchError((_) => <void>[]);
   runApp(
     ProviderScope(
       overrides: [prefsProvider.overrideWithValue(prefs)],
