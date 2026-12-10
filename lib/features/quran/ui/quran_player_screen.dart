@@ -46,6 +46,7 @@ class QuranPlayerScreen extends ConsumerWidget {
     return AppBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
+        extendBodyBehindAppBar: true,
         appBar: AppBar(
           leading: IconButton(
             icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 32),
@@ -53,6 +54,9 @@ class QuranPlayerScreen extends ConsumerWidget {
           ),
           title: Text(s.nowPlaying, style: const TextStyle(fontSize: 15)),
           centerTitle: true,
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          surfaceTintColor: Colors.transparent,
         ),
         body: Container(
           decoration: const BoxDecoration(
@@ -60,11 +64,11 @@ class QuranPlayerScreen extends ConsumerWidget {
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
               colors: [
-                Color(0xFF8A641C),
-                Color(0xFF17334D),
-                Color(0xFF0B2630),
-                Color(0xFF245342),
-                Color(0xFF102A35),
+                Color(0xFF030507),
+                Color(0xFF071019),
+                Color(0xFF0A1720),
+                Color(0xFF0B211F),
+                Color(0xFF050A0D),
               ],
               stops: [0.0, 0.28, 0.55, 0.78, 1.0],
             ),

@@ -63,7 +63,11 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
 
   void _onActive() {
     final a = _audio.activeAyah.value, data = _data;
-    if (a == null || data == null || !_follow) return;
+    if (a == null) {
+      if (mounted && _selected != null) setState(() => _selected = null);
+      return;
+    }
+    if (data == null || !_follow) return;
     final page = data.pageOf(a.sura, a.ayah);
     if (page != null && page != _page) _goToPage(page, auto: true);
   }
@@ -292,6 +296,22 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
           ),
         ),
       ),
+      if (widget.withAudio)
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: inset.bottom + 22,
+          child: Center(
+            child: FloatingActionButton(
+              heroTag: 'mushaf-audio-play',
+              mini: true,
+              backgroundColor: colors.ornament,
+              foregroundColor: colors.bg,
+              onPressed: () => _panelPlay(data),
+              child: Icon(playing ? Icons.pause_rounded : Icons.play_arrow_rounded),
+            ),
+          ),
+        ),
       if (widget.withAudio && playing && !_follow)
         Positioned(
           left: 0,

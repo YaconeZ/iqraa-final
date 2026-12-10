@@ -31,6 +31,8 @@ Future<void> main() async {
     await JustAudioBackground.init(
       androidNotificationChannelId: 'com.iqra.iqra.audio',
       androidNotificationChannelName: 'Iqra · Corán',
+      androidNotificationOngoing: true,
+      androidStopForegroundOnPause: true,
     );
     audioBackgroundReady = true;
   } catch (_) {

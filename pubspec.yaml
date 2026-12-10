@@ -44,6 +44,7 @@ flutter:
     - assets/images/qibla_background.png
     - assets/images/iqra_logo.png
     - assets/images/mushaf_background.png
+    - assets/images/audio_background.jpg
     - assets/images/calendar_background.jpg
     - assets/images/moon_phases/
     - assets/images/moon_phases_nasa/

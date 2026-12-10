@@ -17,8 +17,8 @@ class MushafColors {
     bg: Color(0xFF05070B),
     text: Color(0xFFEDE8DA),
     ornament: Color(0xFFBFDDF4),
-    active: Color(0x55BFDDF4),
-    selected: Color(0x33FFFFFF),
+    active: Color(0xFFE9D8B4),
+    selected: Color(0xFFEDE8DA),
     chrome: Color(0xF00B1018),
     onChrome: Color(0xFFF2F7FC),
   );
@@ -27,8 +27,8 @@ class MushafColors {
     bg: Color(0xFFFBF6E8),
     text: Color(0xFF1A1A1A),
     ornament: Color(0xFF8A6D1F),
-    active: Color(0x66D9B44A),
-    selected: Color(0x26000000),
+    active: Color(0xFF7F2633),
+    selected: Color(0xFF1A1A1A),
     chrome: Color(0xF5FFFFFF),
     onChrome: Color(0xFF1A1A1A),
   );

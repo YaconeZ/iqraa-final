@@ -40,8 +40,15 @@ class _QuranAudioScreenState extends ConsumerState<QuranAudioScreen> {
     final riwaya = ref.watch(quranRiwayaProvider) ?? Riwaya.hafs;
     final s = QuranStrings.of(context);
     return AppBackground(
-      child: Scaffold(
-        backgroundColor: Colors.transparent,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          const Positioned.fill(
+            child: Image(image: AssetImage('assets/images/audio_background.jpg'), fit: BoxFit.cover),
+          ),
+          const Positioned.fill(child: ColoredBox(color: Color(0xB0000810))),
+          Scaffold(
+            backgroundColor: Colors.transparent,
         appBar: AppBar(
           title: Text(s.modeAudio),
           actions: [
@@ -73,6 +80,8 @@ class _QuranAudioScreenState extends ConsumerState<QuranAudioScreen> {
           const MiniPlayer(),
           SizedBox(height: MediaQuery.paddingOf(context).bottom),
         ]),
+          ),
+        ],
       ),
     );
   }
