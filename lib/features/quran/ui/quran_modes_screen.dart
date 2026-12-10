@@ -61,7 +61,8 @@ class QuranModesScreen extends StatelessWidget {
           title: s.modeAudio,
           subtitle: s.modeAudioDesc,
           onTap: () => _open(context, '/quran/${QuranMode.audio.path}'),
-        ],
+        ),
+          ],
         ),
       ],
     );
