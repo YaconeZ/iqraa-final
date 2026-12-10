@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:page_flip_view/page_flip_view.dart';
 import '../../../core/settings_provider.dart';
 import '../../../core/widgets/glass_nav_bar.dart';
 import '../data/audio_controller.dart';
@@ -31,6 +32,7 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
 
   late final Riwaya _riwaya;
   late final PageController _pc;
+  late final PageFlipController _flipController;
   late final QuranAudioController _audio;
   int _page = 1;
   bool _chrome = true;
@@ -52,6 +54,7 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
     _savedPage = prefs.getInt(savedPageKey(_riwaya));
     _page = saved.clamp(1, MushafData.pageCount).toInt();
     _pc = PageController(initialPage: _page - 1);
+    _flipController = PageFlipController();
     _audio = ref.read(quranAudioProvider.notifier);
     if (widget.withAudio) _audio.activeAyah.addListener(_onActive);
   }
@@ -62,6 +65,7 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
     NativeNavGate.release();
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     _pc.dispose();
+    _flipController.dispose();
     super.dispose();
   }
 
@@ -90,6 +94,10 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
   }
 
   void _goToPage(int page, {bool auto = false, bool animate = true}) {
+    if (!widget.withAudio) {
+      _flipController.jumpTo(page - 1);
+      return;
+    }
     if (!_pc.hasClients) return;
     if (auto && animate) {
       _auto = true;
@@ -239,6 +247,29 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
     );
   }
 
+  Widget _pageWidget(MushafData data, MushafColors colors, int index) {
+    final page = MushafPageView(
+      data: data,
+      pageNumber: index + 1,
+      colors: colors,
+      active: widget.withAudio ? _audio.activeAyah : _noActive,
+      selected: _selected,
+      onAyahTap: widget.withAudio ? (r) => _onAyahTap(data, r) : null,
+      onBlankTap: _toggleChrome,
+    );
+    if (!widget.withAudio) return page;
+    return InteractiveViewer(
+      key: ValueKey('mushaf-page-$index'),
+      minScale: 1.0,
+      maxScale: 3.0,
+      panEnabled: false,
+      scaleEnabled: true,
+      boundaryMargin: EdgeInsets.zero,
+      clipBehavior: Clip.none,
+      child: page,
+    );
+  }
+
   Widget _body(MushafData data, MushafColors colors, bool night, QuranStrings s) {
     final inset = MediaQuery.paddingOf(context);
     final playing = widget.withAudio ? ref.watch(quranAudioProvider.select((a) => a.playing)) : false;
@@ -247,65 +278,23 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
       Positioned.fill(
         child: Directionality(
           textDirection: TextDirection.rtl,
-          child: PageView.builder(
-            controller: _pc,
-            itemCount: MushafData.pageCount,
-            onPageChanged: _onPageChanged,
-            itemBuilder: (context, i) {
-              final page = MushafPageView(
-                data: data,
-                pageNumber: i + 1,
-                colors: colors,
-                active: widget.withAudio ? _audio.activeAyah : _noActive,
-                selected: _selected,
-                onAyahTap: widget.withAudio ? (r) => _onAyahTap(data, r) : null,
-                onBlankTap: _toggleChrome,
-              );
-              final zoomed = InteractiveViewer(
-                key: ValueKey('mushaf-page-$i'),
-                minScale: 1.0,
-                maxScale: 3.0,
-                panEnabled: false,
-                scaleEnabled: true,
-                boundaryMargin: EdgeInsets.zero,
-                clipBehavior: Clip.none,
-                child: page,
-              );
-              if (widget.withAudio) return zoomed;
-              // Imitación ligera del pliegue de Libros: la transformación usa la
-              // posición real del dedo/PageController, no una animación fija.
-              return AnimatedBuilder(
-                animation: _pc,
-                child: zoomed,
-                builder: (context, child) {
-                  final current = _pc.hasClients ? (_pc.page ?? _page - 1) : (_page - 1).toDouble();
-                  final delta = (i - current).clamp(-1.0, 1.0).toDouble();
-                  final amount = delta.abs();
-                  final matrix = Matrix4.identity()
-                    ..setEntry(3, 2, 0.0012)
-                    ..rotateY(delta * 0.16)
-                    ..scale(1.0 - amount * 0.045, 1.0, 1.0);
-                  return Transform(
-                    alignment: delta >= 0 ? Alignment.centerLeft : Alignment.centerRight,
-                    transform: matrix,
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        child!,
-                        // Banda diagonal que nace en la esquina inferior derecha,
-                        // como el reverso sombreado de la hoja del vídeo de referencia.
-                        IgnorePointer(
-                          child: CustomPaint(
-                            painter: _PageCurlPainter(progress: delta),
-                          ),
-                        ),
-                      ],
-                    ),
-                  );
-                },
-              );
-            },
-          ),
+          child: widget.withAudio
+              ? PageView.builder(
+                  controller: _pc,
+                  itemCount: MushafData.pageCount,
+                  onPageChanged: _onPageChanged,
+                  itemBuilder: (context, i) => _pageWidget(data, colors, i),
+                )
+              : PageFlipView(
+                  controller: _flipController,
+                  reverse: true,
+                  itemCount: MushafData.pageCount,
+                  enableZoom: true,
+                  maxScale: 3.0,
+                  onPageChanged: _onPageChanged,
+                  onCenterTap: _toggleChrome,
+                  itemBuilder: (context, i) => _pageWidget(data, colors, i),
+                ),
         ),
       ),
       // Barra superior
@@ -407,54 +396,6 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
         ),
     ]);
   }
-}
-
-class _PageCurlPainter extends CustomPainter {
-  final double progress;
-  const _PageCurlPainter({required this.progress});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final amount = progress.abs().clamp(0.0, 1.0).toDouble();
-    if (amount < 0.015) return;
-    final edge = size.width * (1.0 - amount);
-    final fold = Path()
-      ..moveTo(edge, 0)
-      ..lineTo(size.width, size.height * amount)
-      ..lineTo(size.width, size.height)
-      ..lineTo(edge * 0.72, size.height)
-      ..close();
-    final shade = Paint()
-      ..shader = LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [
-          Colors.transparent,
-          Colors.black.withOpacity(0.10 + amount * 0.18),
-          Colors.black.withOpacity(0.34 + amount * 0.22),
-          Colors.transparent,
-        ],
-        stops: const [0.18, 0.46, 0.64, 1.0],
-      ).createShader(Offset.zero & size);
-    canvas.drawPath(fold, shade);
-
-    final crease = Paint()
-      ..shader = LinearGradient(
-        colors: [Colors.transparent, Colors.white.withOpacity(0.20), Colors.transparent],
-      ).createShader(Rect.fromLTWH(edge - 22, 0, 44, size.height))
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 3.0;
-    canvas.drawPath(
-      Path()
-        ..moveTo(edge, 0)
-        ..lineTo(size.width, size.height * amount)
-        ..lineTo(size.width, size.height * amount + 3),
-      crease,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_PageCurlPainter old) => old.progress != progress;
 }
 
 /// Reproductor del modo Audiovisual: recitador, aleya anterior/siguiente, play/pausa y
