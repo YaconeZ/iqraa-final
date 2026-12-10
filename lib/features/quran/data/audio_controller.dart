@@ -351,7 +351,22 @@ class QuranAudioController extends StateNotifier<AudioUiState> {
       if (auto) await _player.pause();
       return;
     }
-    await play(rec, target);
+    // Al cambiar automáticamente de sura hay que volver a cargar los tiempos:
+    // cada sura tiene sus propios offsets y, sin ellos, el resaltado desaparece.
+    int? expectedAyahs;
+    if (_ayahMode) {
+      try {
+        final mushaf = await _ref.read(mushafRepositoryProvider).load(rec.riwaya);
+        expectedAyahs = mushaf.surah(target).ayahCount;
+      } catch (_) {}
+    }
+    await play(
+      rec,
+      target,
+      expectedAyahs: expectedAyahs,
+      ayahMode: _ayahMode,
+      single: _single,
+    );
   }
 
   Future<void> previous() async {

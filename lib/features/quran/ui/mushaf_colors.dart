@@ -17,7 +17,7 @@ class MushafColors {
     bg: Color(0xFF05070B),
     text: Color(0xFFEDE8DA),
     ornament: Color(0xFFBFDDF4),
-    active: Color(0xFFE9D8B4),
+    active: Color(0xFFBFE7FF),
     selected: Color(0xFFEDE8DA),
     chrome: Color(0xF00B1018),
     onChrome: Color(0xFFF2F7FC),

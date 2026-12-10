@@ -37,6 +37,7 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
   bool _follow = true;
   bool _auto = false;
   bool _synced = false;
+  bool _reciterPrompted = false;
   AyahRef? _selected;
   MushafData? _data;
 
@@ -59,6 +60,19 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     _pc.dispose();
     super.dispose();
+  }
+
+  void _maybePromptReciter() {
+    if (!widget.withAudio || _reciterPrompted) return;
+    final selected = ref.read(selectedMoshafProvider(_riwaya));
+    final available = ref.read(currentRecitationProvider(_riwaya)).valueOrNull;
+    if (selected != null || available == null) return;
+    _reciterPrompted = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        showReciterPicker(context, _riwaya, showHighlightHint: true);
+      }
+    });
   }
 
   void _onActive() {
@@ -197,6 +211,9 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
     final night = ref.watch(mushafNightProvider);
     final colors = night ? MushafColors.night : MushafColors.day;
     final async = ref.watch(mushafProvider(_riwaya));
+    ref.watch(selectedMoshafProvider(_riwaya));
+    ref.watch(currentRecitationProvider(_riwaya));
+    _maybePromptReciter();
     final s = QuranStrings.of(context);
     return Scaffold(
       backgroundColor: colors.bg,
@@ -231,15 +248,49 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
             controller: _pc,
             itemCount: MushafData.pageCount,
             onPageChanged: _onPageChanged,
-            itemBuilder: (context, i) => MushafPageView(
-              data: data,
-              pageNumber: i + 1,
-              colors: colors,
-              active: widget.withAudio ? _audio.activeAyah : _noActive,
-              selected: _selected,
-              onAyahTap: widget.withAudio ? (r) => _onAyahTap(data, r) : null,
-              onBlankTap: _toggleChrome,
-            ),
+            itemBuilder: (context, i) {
+              final page = MushafPageView(
+                data: data,
+                pageNumber: i + 1,
+                colors: colors,
+                active: widget.withAudio ? _audio.activeAyah : _noActive,
+                selected: _selected,
+                onAyahTap: widget.withAudio ? (r) => _onAyahTap(data, r) : null,
+                onBlankTap: _toggleChrome,
+              );
+              if (widget.withAudio) return page;
+              // Imitación ligera del pliegue de Libros: la transformación usa la
+              // posición real del dedo/PageController, no una animación fija.
+              return AnimatedBuilder(
+                animation: _pc,
+                child: page,
+                builder: (context, child) {
+                  final current = _pc.hasClients ? (_pc.page ?? _page - 1) : (_page - 1).toDouble();
+                  final delta = (i - current).clamp(-1.0, 1.0).toDouble();
+                  final amount = delta.abs();
+                  final matrix = Matrix4.identity()
+                    ..setEntry(3, 2, 0.0012)
+                    ..rotateY(delta * 0.16)
+                    ..scale(1.0 - amount * 0.045, 1.0, 1.0);
+                  return Transform(
+                    alignment: delta >= 0 ? Alignment.centerLeft : Alignment.centerRight,
+                    transform: matrix,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withOpacity(amount * 0.24),
+                            blurRadius: 18 * amount,
+                            offset: Offset(delta * 10, 0),
+                          ),
+                        ],
+                      ),
+                      child: child,
+                    ),
+                  );
+                },
+              );
+            },
           ),
         ),
       ),
