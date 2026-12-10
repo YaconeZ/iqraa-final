@@ -65,3 +65,6 @@ final selectedMoshafProvider = StateNotifierProvider.family<MoshafSelection, int
 );
 
 String lastPageKey(Riwaya r) => 'quran.page.${r.id}';
+
+/// Página marcada explícitamente por el usuario para volver a ella en Visual/Audiovisual.
+String savedPageKey(Riwaya r) => 'quran.saved_page.${r.id}';

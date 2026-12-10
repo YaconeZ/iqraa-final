@@ -51,6 +51,8 @@ class QuranStrings {
   String get loadError => _t('No se pudo cargar el Mushaf.', 'تعذّر تحميل المصحف.');
   String get retry => _t('Reintentar', 'إعادة المحاولة');
   String get followPlayback => _t('Ir a la aleya que suena', 'الانتقال إلى الآية المقروءة');
+  String get savePage => _t('Guardar esta página', 'حفظ هذه الصفحة');
+  String get pageSaved => _t('Página guardada', 'تم حفظ الصفحة');
 
   // --- audio ---
   String get reciter => _t('Recitador', 'القارئ');

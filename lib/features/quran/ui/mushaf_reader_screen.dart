@@ -39,6 +39,7 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
   bool _synced = false;
   bool _reciterPrompted = false;
   AyahRef? _selected;
+  int? _savedPage;
   MushafData? _data;
 
   @override
@@ -46,7 +47,9 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
     super.initState();
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     _riwaya = ref.read(quranRiwayaProvider) ?? Riwaya.hafs;
-    final saved = ref.read(prefsProvider).getInt(lastPageKey(_riwaya)) ?? 1;
+    final prefs = ref.read(prefsProvider);
+    final saved = prefs.getInt(savedPageKey(_riwaya)) ?? prefs.getInt(lastPageKey(_riwaya)) ?? 1;
+    _savedPage = prefs.getInt(savedPageKey(_riwaya));
     _page = saved.clamp(1, MushafData.pageCount).toInt();
     _pc = PageController(initialPage: _page - 1);
     _audio = ref.read(quranAudioProvider.notifier);
@@ -258,12 +261,22 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
                 onAyahTap: widget.withAudio ? (r) => _onAyahTap(data, r) : null,
                 onBlankTap: _toggleChrome,
               );
-              if (widget.withAudio) return page;
+              final zoomed = InteractiveViewer(
+                key: ValueKey('mushaf-page-$i'),
+                minScale: 1.0,
+                maxScale: 3.0,
+                panEnabled: false,
+                scaleEnabled: true,
+                boundaryMargin: EdgeInsets.zero,
+                clipBehavior: Clip.none,
+                child: page,
+              );
+              if (widget.withAudio) return zoomed;
               // Imitación ligera del pliegue de Libros: la transformación usa la
               // posición real del dedo/PageController, no una animación fija.
               return AnimatedBuilder(
                 animation: _pc,
-                child: page,
+                child: zoomed,
                 builder: (context, child) {
                   final current = _pc.hasClients ? (_pc.page ?? _page - 1) : (_page - 1).toDouble();
                   final delta = (i - current).clamp(-1.0, 1.0).toDouble();
@@ -335,6 +348,18 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
                     tooltip: s.goTo,
                     icon: Icon(Icons.search, color: colors.onChrome),
                     onPressed: () => _openGoTo(data, colors),
+                  ),
+                  IconButton(
+                    tooltip: _savedPage == _page ? s.pageSaved : s.savePage,
+                    icon: Icon(
+                      _savedPage == _page ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
+                      color: _savedPage == _page ? colors.ornament : colors.onChrome,
+                    ),
+                    onPressed: () async {
+                      setState(() => _savedPage = _page);
+                      await ref.read(prefsProvider).setInt(savedPageKey(_riwaya), _page);
+                      if (mounted) _snack(s.pageSaved);
+                    },
                   ),
                   IconButton(
                     tooltip: night ? s.dayMode : s.nightMode,
