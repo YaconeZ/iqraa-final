@@ -24,9 +24,21 @@ class QuranModesScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = QuranStrings.of(context);
-    return ListView(
-      padding: pagePadding(context, top: 16, bottom: 32),
+    return Stack(
+      fit: StackFit.expand,
       children: [
+        const Positioned.fill(
+          child: Image(
+            image: AssetImage('assets/images/mushaf_background.png'),
+            fit: BoxFit.cover,
+          ),
+        ),
+        Positioned.fill(
+          child: ColoredBox(color: Color(0xB3000A18)),
+        ),
+        ListView(
+          padding: pagePadding(context, top: 16, bottom: 32),
+          children: [
         _RiwayaHeader(riwaya: riwaya),
         const SizedBox(height: 18),
         _ModeCard(
@@ -49,6 +61,7 @@ class QuranModesScreen extends StatelessWidget {
           title: s.modeAudio,
           subtitle: s.modeAudioDesc,
           onTap: () => _open(context, '/quran/${QuranMode.audio.path}'),
+        ],
         ),
       ],
     );

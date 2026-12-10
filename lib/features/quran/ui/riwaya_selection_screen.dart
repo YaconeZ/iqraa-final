@@ -22,9 +22,19 @@ class _RiwayaSelectionScreenState extends ConsumerState<RiwayaSelectionScreen> {
   @override
   Widget build(BuildContext context) {
     final s = QuranStrings.of(context);
-    return SingleChildScrollView(
-      padding: pagePadding(context, top: 28, bottom: 32),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        const Positioned.fill(
+          child: Image(
+            image: AssetImage('assets/images/mushaf_background.png'),
+            fit: BoxFit.cover,
+          ),
+        ),
+        const Positioned.fill(child: ColoredBox(color: Color(0xB3000A18))),
+        SingleChildScrollView(
+          padding: pagePadding(context, top: 28, bottom: 32),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         const Icon(Icons.menu_book_outlined, size: 48, color: AppColors.gold),
         const SizedBox(height: 16),
         Text(s.chooseTitle,
@@ -48,7 +58,9 @@ class _RiwayaSelectionScreenState extends ConsumerState<RiwayaSelectionScreen> {
         const SizedBox(height: 12),
         Text(s.changeLater,
             textAlign: TextAlign.center, style: const TextStyle(color: AppColors.text2, fontSize: 12)),
-      ]),
+          ]),
+        ),
+      ],
     );
   }
 }

@@ -54,8 +54,23 @@ class QuranPlayerScreen extends ConsumerWidget {
           title: Text(s.nowPlaying, style: const TextStyle(fontSize: 15)),
           centerTitle: true,
         ),
-        body: SafeArea(
-          child: SingleChildScrollView(
+        body: Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                Color(0xFF8A641C),
+                Color(0xFF17334D),
+                Color(0xFF0B2630),
+                Color(0xFF245342),
+                Color(0xFF102A35),
+              ],
+              stops: [0.0, 0.28, 0.55, 0.78, 1.0],
+            ),
+          ),
+          child: SafeArea(
+            child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
             child: Column(children: [
               Container(
@@ -203,6 +218,7 @@ class QuranPlayerScreen extends ConsumerWidget {
                 ),
             ]),
           ),
+        ),
         ),
       ),
     );

@@ -221,10 +221,6 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
     final suraName = data.surah(data.suraOnPage(_page)).name;
     return Stack(children: [
       Positioned.fill(
-        child: Image.asset('assets/images/mushaf_background.png', fit: BoxFit.cover),
-      ),
-      Positioned.fill(child: ColoredBox(color: colors.bg.withOpacity(night ? 0.72 : 0.84))),
-      Positioned.fill(
         child: Directionality(
           textDirection: TextDirection.rtl,
           child: PageView.builder(
@@ -289,44 +285,6 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
                     icon: Icon(night ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
                         color: colors.onChrome),
                     onPressed: () => ref.read(mushafNightProvider.notifier).set(!night),
-                  ),
-                ]),
-              ),
-            ),
-          ),
-        ),
-      ),
-      // Barra inferior: reproductor (modo Audiovisual) y deslizador de páginas
-      Positioned(
-        left: 0,
-        right: 0,
-        bottom: 0,
-        child: IgnorePointer(
-          ignoring: !_chrome,
-          child: AnimatedSlide(
-            offset: _chrome ? Offset.zero : const Offset(0, 1),
-            duration: const Duration(milliseconds: 220),
-            child: AnimatedOpacity(
-              opacity: _chrome ? 1 : 0,
-              duration: const Duration(milliseconds: 220),
-              child: Container(
-                color: colors.chrome,
-                padding: EdgeInsets.only(bottom: inset.bottom),
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  if (widget.withAudio)
-                    _AudioPanel(
-                      riwaya: _riwaya,
-                      colors: colors,
-                      onPlay: () => _panelPlay(data),
-                    ),
-                  Directionality(
-                    textDirection: TextDirection.rtl,
-                    child: Slider(
-                      value: _page.toDouble(),
-                      min: 1,
-                      max: MushafData.pageCount.toDouble(),
-                      onChanged: (v) => _goToPage(v.round()),
-                    ),
                   ),
                 ]),
               ),
