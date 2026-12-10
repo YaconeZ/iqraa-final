@@ -39,7 +39,8 @@ class QuranPlayerScreen extends ConsumerWidget {
     final names = ref.watch(suraNamesProvider).valueOrNull;
     final title = names != null && sura <= names.length ? names[sura - 1] : '$sura';
     final lang = Localizations.localeOf(context).languageCode;
-    final tr = lang == 'es' ? ref.watch(suraTranslationsProvider('es')).valueOrNull?[sura] : null;
+    final translations = ref.watch(suraTranslationsProvider('es')).valueOrNull;
+    final tr = lang == 'es' && translations != null ? translations[sura] : null;
     final width = MediaQuery.sizeOf(context).width;
     final art = (width * 0.62).clamp(160.0, 280.0).toDouble();
     return AppBackground(
@@ -147,18 +148,18 @@ class QuranPlayerScreen extends ConsumerWidget {
                 // Repetir: apagado -> esta sura -> todas
                 IconButton(
                   tooltip: switch (st.repeat) {
-                    RepeatMode.off => s.repeatOff,
-                    RepeatMode.one => s.repeatOne,
-                    RepeatMode.all => s.repeatAll,
+                    QuranRepeatMode.off => s.repeatOff,
+                    QuranRepeatMode.one => s.repeatOne,
+                    QuranRepeatMode.all => s.repeatAll,
                   },
                   icon: Icon(
-                    st.repeat == RepeatMode.one ? Icons.repeat_one_rounded : Icons.repeat_rounded,
-                    color: st.repeat == RepeatMode.off ? AppColors.text2 : AppColors.gold,
+                    st.repeat == QuranRepeatMode.one ? Icons.repeat_one_rounded : Icons.repeat_rounded,
+                    color: st.repeat == QuranRepeatMode.off ? AppColors.text2 : AppColors.gold,
                   ),
                   onPressed: () => ctrl.setRepeat(switch (st.repeat) {
-                    RepeatMode.off => RepeatMode.one,
-                    RepeatMode.one => RepeatMode.all,
-                    RepeatMode.all => RepeatMode.off,
+                    QuranRepeatMode.off => QuranRepeatMode.one,
+                    QuranRepeatMode.one => QuranRepeatMode.all,
+                    QuranRepeatMode.all => QuranRepeatMode.off,
                   }),
                 ),
                 PopupMenuButton<double>(

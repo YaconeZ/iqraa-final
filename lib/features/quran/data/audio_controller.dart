@@ -18,14 +18,14 @@ import 'quran_prefs.dart';
 /// inicializó en main(); si no, el audio funciona igual pero sin esos controles del sistema.
 bool audioBackgroundReady = false;
 
-enum RepeatMode { off, one, all }
+enum QuranRepeatMode { off, one, all }
 
 class AudioUiState {
   final Recitation? recitation;
   final int? sura;
   final bool playing, loading, offline, continuous, sleepEndOfSura;
   final Duration duration;
-  final RepeatMode repeat;
+  final QuranRepeatMode repeat;
   final double speed;
   final String? error;
 
@@ -42,7 +42,7 @@ class AudioUiState {
     this.continuous = true,
     this.sleepEndOfSura = false,
     this.duration = Duration.zero,
-    this.repeat = RepeatMode.off,
+    this.repeat = QuranRepeatMode.off,
     this.speed = 1.0,
     this.error,
     this.timings,
@@ -58,7 +58,7 @@ class AudioUiState {
     bool? continuous,
     bool? sleepEndOfSura,
     Duration? duration,
-    RepeatMode? repeat,
+    QuranRepeatMode? repeat,
     double? speed,
     String? error,
     bool clearError = false,
@@ -344,7 +344,7 @@ class QuranAudioController extends StateNotifier<AudioUiState> {
     int? target;
     if (i >= 0 && i + 1 < _queue.length) {
       target = _queue[i + 1];
-    } else if (state.repeat == RepeatMode.all && _queue.isNotEmpty) {
+    } else if (state.repeat == QuranRepeatMode.all && _queue.isNotEmpty) {
       target = _queue.first;
     }
     if (target == null) {
@@ -380,9 +380,9 @@ class QuranAudioController extends StateNotifier<AudioUiState> {
     await next(auto: true);
   }
 
-  Future<void> setRepeat(RepeatMode mode) async {
+  Future<void> setRepeat(QuranRepeatMode mode) async {
     state = state.copyWith(repeat: mode);
-    await _player.setLoopMode(mode == RepeatMode.one ? LoopMode.one : LoopMode.off);
+    await _player.setLoopMode(mode == QuranRepeatMode.one ? LoopMode.one : LoopMode.off);
   }
 
   Future<void> setSpeed(double speed) async {
