@@ -78,19 +78,20 @@ class QuranPlayerScreen extends ConsumerWidget {
                 ),
               ),
               const SizedBox(height: 22),
-              Text(title,
-                  textDirection: TextDirection.rtl,
-                  style: GoogleFonts.amiri(fontSize: 26, color: AppColors.goldLight)),
-              if (tr != null && tr.isNotEmpty)
-                Text(tr, style: const TextStyle(color: AppColors.text2)),
-              const SizedBox(height: 4),
-              Text(rec.reciterName,
-                  textDirection: TextDirection.rtl,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 16)),
-              Text(
-                '${s.ar ? rec.riwaya.nameAr : rec.riwaya.nameLatin}${st.offline ? ' · ${s.offlineBadge}' : ''}',
-                style: const TextStyle(color: AppColors.text2, fontSize: 12),
+              Card(
+                margin: EdgeInsets.zero,
+                color: AppColors.card.withOpacity(0.82),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
+                  child: Column(children: [
+                    Text(title, textDirection: TextDirection.rtl, style: GoogleFonts.amiri(fontSize: 26, color: AppColors.goldLight)),
+              if (tr != null && tr.isNotEmpty) Text(tr, style: const TextStyle(color: AppColors.text2)),
+                    const SizedBox(height: 4),
+                    Text(rec.reciterName, textDirection: TextDirection.rtl, textAlign: TextAlign.center, style: const TextStyle(fontSize: 16)),
+                    Text('${s.ar ? rec.riwaya.nameAr : rec.riwaya.nameLatin}${st.offline ? ' · ${s.offlineBadge}' : ''}', style: const TextStyle(color: AppColors.text2, fontSize: 12)),
+                  ]),
+                ),
               ),
               const SizedBox(height: 18),
               _SeekBar(ctrl: ctrl, duration: st.duration),

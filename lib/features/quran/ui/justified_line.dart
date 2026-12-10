@@ -5,9 +5,10 @@ import '../domain/mushaf.dart';
 
 class _Word {
   final int ayah;
+  final String text;
   final TextPainter tp;
   double left = 0;
-  _Word(this.ayah, this.tp);
+  _Word(this.ayah, this.text, this.tp);
   double get width => tp.width;
 }
 
@@ -38,7 +39,7 @@ class _LineLayout {
     final words = <_Word>[
       for (final seg in line.segments)
         for (final w in seg.text.split(' '))
-          if (w.isNotEmpty) _Word(seg.ayah, measure(w)),
+          if (w.isNotEmpty) _Word(seg.ayah, w, measure(w)),
     ];
     if (words.isEmpty) return _LineLayout(words, const [], width, 1, 0);
     final spaceTp = measure(' ');
@@ -128,17 +129,20 @@ class _LinePainter extends CustomPainter {
     canvas.scale(layout.scale);
     final h = size.height / layout.scale;
     final act = active.value;
-    for (final g in layout.groups) {
-      final ref = AyahRef(sura, g.ayah);
-      final c = act == ref ? activeColor : (selected == ref ? selectedColor : null);
-      if (c == null) continue;
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(Rect.fromLTRB(g.left, 2, g.right, h - 2), Radius.circular(h * 0.2)),
-        Paint()..color = c,
-      );
-    }
     for (final w in layout.words) {
-      w.tp.paint(canvas, Offset(w.left, (h - w.tp.height) / 2));
+      final ref = AyahRef(sura, w.ayah);
+      final c = act == ref ? activeColor : (selected == ref ? selectedColor : null);
+      if (c == null) {
+        w.tp.paint(canvas, Offset(w.left, (h - w.tp.height) / 2));
+      } else {
+        final span = w.tp.text as TextSpan;
+        final tp = TextPainter(
+          text: TextSpan(text: w.text, style: span.style?.copyWith(color: c)),
+          textDirection: TextDirection.rtl,
+        )..layout();
+        tp.paint(canvas, Offset(w.left, (h - tp.height) / 2));
+        tp.dispose();
+      }
     }
     canvas.restore();
   }

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/settings_provider.dart';
+import '../../../core/widgets/glass_nav_bar.dart';
 import '../data/audio_controller.dart';
 import '../data/mushaf_repository.dart';
 import '../data/quran_prefs.dart';
@@ -54,6 +55,7 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
   @override
   void dispose() {
     if (widget.withAudio) _audio.activeAyah.removeListener(_onActive);
+    NativeNavGate.release();
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     _pc.dispose();
     super.dispose();
@@ -218,6 +220,10 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
     final playing = widget.withAudio ? ref.watch(quranAudioProvider.select((a) => a.playing)) : false;
     final suraName = data.surah(data.suraOnPage(_page)).name;
     return Stack(children: [
+      Positioned.fill(
+        child: Image.asset('assets/images/mushaf_background.png', fit: BoxFit.cover),
+      ),
+      Positioned.fill(child: ColoredBox(color: colors.bg.withOpacity(night ? 0.72 : 0.84))),
       Positioned.fill(
         child: Directionality(
           textDirection: TextDirection.rtl,

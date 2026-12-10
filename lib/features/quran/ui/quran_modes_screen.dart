@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/page_insets.dart';
+import '../../../core/widgets/glass_nav_bar.dart';
 import '../domain/quran_mode.dart';
 import '../domain/riwaya.dart';
 import 'quran_strings.dart';
@@ -14,6 +15,11 @@ import 'riwaya_picker.dart';
 class QuranModesScreen extends StatelessWidget {
   final Riwaya riwaya;
   const QuranModesScreen({super.key, required this.riwaya});
+
+  Future<void> _open(BuildContext context, String path) async {
+    await NativeNavGate.hold();
+    if (context.mounted) context.push(path);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -28,21 +34,21 @@ class QuranModesScreen extends StatelessWidget {
           accent: AppColors.gold,
           title: s.modeVisual,
           subtitle: s.modeVisualDesc,
-          onTap: () => context.push('/quran/${QuranMode.visual.path}'),
+          onTap: () => _open(context, '/quran/${QuranMode.visual.path}'),
         ),
         _ModeCard(
           icon: Icons.graphic_eq_rounded,
           accent: const Color(0xFFB8E6D4),
           title: s.modeAudiovisual,
           subtitle: s.modeAudiovisualDesc,
-          onTap: () => context.push('/quran/${QuranMode.audiovisual.path}'),
+          onTap: () => _open(context, '/quran/${QuranMode.audiovisual.path}'),
         ),
         _ModeCard(
           icon: Icons.headphones_rounded,
           accent: const Color(0xFFD9C8F5),
           title: s.modeAudio,
           subtitle: s.modeAudioDesc,
-          onTap: () => context.push('/quran/${QuranMode.audio.path}'),
+          onTap: () => _open(context, '/quran/${QuranMode.audio.path}'),
         ),
       ],
     );

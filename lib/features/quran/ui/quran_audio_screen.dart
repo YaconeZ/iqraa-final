@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_background.dart';
+import '../../../core/widgets/glass_nav_bar.dart';
 import '../data/audio_controller.dart';
 import '../data/downloads.dart';
 import '../data/mushaf_repository.dart';
@@ -27,6 +28,12 @@ class QuranAudioScreen extends ConsumerStatefulWidget {
 
 class _QuranAudioScreenState extends ConsumerState<QuranAudioScreen> {
   int _tab = 0;
+
+  @override
+  void dispose() {
+    NativeNavGate.release();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
