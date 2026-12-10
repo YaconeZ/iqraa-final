@@ -275,17 +275,18 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
                   return Transform(
                     alignment: delta >= 0 ? Alignment.centerLeft : Alignment.centerRight,
                     transform: matrix,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withOpacity(amount * 0.24),
-                            blurRadius: 18 * amount,
-                            offset: Offset(delta * 10, 0),
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        child!,
+                        // Banda diagonal que nace en la esquina inferior derecha,
+                        // como el reverso sombreado de la hoja del vídeo de referencia.
+                        IgnorePointer(
+                          child: CustomPaint(
+                            painter: _PageCurlPainter(progress: delta),
                           ),
-                        ],
-                      ),
-                      child: child,
+                        ),
+                      ],
                     ),
                   );
                 },
@@ -381,6 +382,54 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
         ),
     ]);
   }
+}
+
+class _PageCurlPainter extends CustomPainter {
+  final double progress;
+  const _PageCurlPainter({required this.progress});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final amount = progress.abs().clamp(0.0, 1.0).toDouble();
+    if (amount < 0.015) return;
+    final edge = size.width * (1.0 - amount);
+    final fold = Path()
+      ..moveTo(edge, 0)
+      ..lineTo(size.width, size.height * amount)
+      ..lineTo(size.width, size.height)
+      ..lineTo(edge * 0.72, size.height)
+      ..close();
+    final shade = Paint()
+      ..shader = LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [
+          Colors.transparent,
+          Colors.black.withOpacity(0.10 + amount * 0.18),
+          Colors.black.withOpacity(0.34 + amount * 0.22),
+          Colors.transparent,
+        ],
+        stops: const [0.18, 0.46, 0.64, 1.0],
+      ).createShader(Offset.zero & size);
+    canvas.drawPath(fold, shade);
+
+    final crease = Paint()
+      ..shader = LinearGradient(
+        colors: [Colors.transparent, Colors.white.withOpacity(0.20), Colors.transparent],
+      ).createShader(Rect.fromLTWH(edge - 22, 0, 44, size.height))
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3.0;
+    canvas.drawPath(
+      Path()
+        ..moveTo(edge, 0)
+        ..lineTo(size.width, size.height * amount)
+        ..lineTo(size.width, size.height * amount + 3),
+      crease,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_PageCurlPainter old) => old.progress != progress;
 }
 
 /// Reproductor del modo Audiovisual: recitador, aleya anterior/siguiente, play/pausa y
