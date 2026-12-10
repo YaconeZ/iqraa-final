@@ -70,3 +70,23 @@ Tras actualizar: `flutter gen-l10n` (los .dart generados ya incluyen las cadenas
 `assets/images/iqra_logo.png` (caligrafía blanca, fondo transparente, 29 KB) se muestra siempre en la barra superior
 (`core/widgets/iqra_logo.dart`) con estrellitas que centellean alrededor. Respeta "reducir animaciones" del sistema.
 Para cambiarlo, sustituye el PNG (transparente) manteniendo el nombre.
+
+
+## Corán
+
+- **Mushaf (modos Visual y Audiovisual):** los .docx de KFGQPC Hafs V30 y Warsh V30 son Mushafs de 604 páginas, con
+  15 líneas por página. `python3 tool/build_quran_data.py <carpeta con los .docx>` genera
+  `assets/quran/mushaf_{hafs,warsh}.json` conservando páginas y líneas, y comprueba: 604 páginas, 114 suras,
+  6236 (Hafs) / 6214 (Warsh) aleyas, recuento canónico de Hafs, numeración consecutiva por el propio marcador ۝N,
+  e integridad carácter a carácter respecto al documento. No corrige ni reconstruye ninguna aleya.
+- **Fuentes:** `assets/fonts/quran/` (una por recitación; se registran al cargar el Mushaf con `FontLoader`).
+- **Audio:** API v3 de MP3Quran (`lib/features/quran/data/mp3quran_api.dart`). Solo se aceptan recitaciones cuyo
+  nombre pertenece a la riwaya elegida (`Riwaya.matchesApiName`). El resaltado por aleya exige tiempos que cuadren
+  exactamente con el texto; si no, se escucha sin resaltado.
+- **Segundo plano:** `just_audio_background` (AndroidManifest + `MainActivity : AudioServiceActivity`).
+- **Descargas:** `quran_audio/<moshaf>/<NNN>.mp3` en documentos de la app, con pausa/reanudación por `Range`.
+- **Permisos:** `POST_NOTIFICATIONS` se pide en tiempo de ejecución (Android 13+) la primera vez que se pulsa
+  reproducir, como mucho dos veces; es solo para mostrar la notificación. El servicio en primer plano
+  (`FOREGROUND_SERVICE` + `FOREGROUND_SERVICE_MEDIA_PLAYBACK`) no depende de él.
+- **Pendiente:** API v4 de MP3Quran (solo está verificado `/v4/reciters`; falta leer `openapi.json`) y resaltado por
+  palabra, que solo existe en la v4. Hasta entonces el resaltado es por aleya, con la API v3.

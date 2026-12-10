@@ -17,6 +17,22 @@ def patch_manifest(t: str) -> str:
                   if f'"{p}"' not in t)
     if add:
         t = re.sub(r'(<manifest[^>]*>)', lambda m: m.group(1) + add, t, count=1)
+    if 'xmlns:tools' not in t:
+        t = t.replace('<manifest ', '<manifest xmlns:tools="http://schemas.android.com/tools" ', 1)
+    for p in ('android.permission.WAKE_LOCK', 'android.permission.FOREGROUND_SERVICE',
+              'android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK', 'android.permission.POST_NOTIFICATIONS'):
+        if f'"{p}"' not in t:
+            t = re.sub(r'(<manifest[^>]*>)', lambda m: m.group(1) + f'\n    <uses-permission android:name="{p}"/>', t, count=1)
+    if 'com.ryanheise.audioservice.AudioService' not in t:
+        audio = ('\n        <service android:name="com.ryanheise.audioservice.AudioService"'
+                 ' android:foregroundServiceType="mediaPlayback" android:exported="true" tools:ignore="Instantiatable">'
+                 '\n            <intent-filter><action android:name="android.media.browse.MediaBrowserService"/></intent-filter>'
+                 '\n        </service>'
+                 '\n        <receiver android:name="com.ryanheise.audioservice.MediaButtonReceiver"'
+                 ' android:exported="true" tools:ignore="Instantiatable">'
+                 '\n            <intent-filter><action android:name="android.intent.action.MEDIA_BUTTON"/></intent-filter>'
+                 '\n        </receiver>\n    ')
+        t = t.replace('</application>', audio + '</application>', 1)
     if 'usesCleartextTraffic' not in t:
         t = t.replace('<application', '<application\n        android:usesCleartextTraffic="true"', 1)
     return re.sub(r'android:label="[^"]*"', 'android:label="Iqra"', t, count=1)
@@ -37,6 +53,8 @@ def patch_plist(t: str) -> str:
         t = _add_before_end(
             t, '<key>NSLocationWhenInUseUsageDescription</key>\n\t'
                '<string>Iqra usa tu ubicación para calcular los horarios de oración y la dirección de la Qibla.</string>')
+    if 'UIBackgroundModes' not in t:
+        t = _add_before_end(t, '<key>UIBackgroundModes</key>\n\t<array>\n\t\t<string>audio</string>\n\t</array>')
     if 'NSAppTransportSecurity' not in t:
         t = _add_before_end(
             t, '<key>NSAppTransportSecurity</key>\n\t<dict>\n\t\t'

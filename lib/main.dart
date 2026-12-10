@@ -3,11 +3,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:just_audio_background/just_audio_background.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'core/navigation/app_router.dart';
 import 'core/settings_provider.dart';
 import 'core/theme/app_theme.dart';
 import 'core/widgets/glass_surface.dart';
+import 'features/quran/data/audio_controller.dart' show audioBackgroundReady;
 import 'l10n/app_localizations.dart';
 
 Future<void> main() async {
@@ -24,6 +26,16 @@ Future<void> main() async {
     systemStatusBarContrastEnforced: false,
   ));
   await GlassShader.init();
+  try {
+    // Notificación, pantalla de bloqueo y audio con la pantalla apagada (sección del Corán).
+    await JustAudioBackground.init(
+      androidNotificationChannelId: 'com.iqra.iqra.audio',
+      androidNotificationChannelName: 'Iqra · Corán',
+    );
+    audioBackgroundReady = true;
+  } catch (_) {
+    audioBackgroundReady = false; // el audio funciona igual, sin controles del sistema
+  }
   final prefs = await SharedPreferences.getInstance();
   // La historia diaria usa Amiri: se pide ya, en segundo plano, para que no
   // haya salto de fuente ni tirón al abrir Inicio.

@@ -9,6 +9,11 @@ import '../../features/home/home_screen.dart';
 import '../../features/hijri_calendar/calendar_screen.dart';
 import '../../features/qibla/qibla_screen.dart';
 import '../../features/placeholder/pending_screen.dart';
+import '../../features/quran/domain/quran_mode.dart';
+import '../../features/quran/ui/quran_gate.dart';
+import '../../features/quran/ui/mushaf_reader_screen.dart';
+import '../../features/quran/ui/quran_audio_screen.dart';
+import '../../features/quran/ui/quran_player_screen.dart';
 import '../../features/settings/settings_screen.dart';
 import '../../features/onboarding/earth_onboarding_screen.dart';
 import '../settings_provider.dart';
@@ -35,6 +40,16 @@ GoRouter buildRouter(String initialLocation) => GoRouter(
           ),
     ),
     GoRoute(path: '/settings', builder: (_, __) => const SettingsScreen()),
+    // Los tres modos del Corán se abren a pantalla completa, fuera del shell.
+    GoRoute(path: '/quran/player', builder: (_, __) => const QuranPlayerScreen()),
+    GoRoute(
+      path: '/quran/:mode',
+      builder: (_, state) => switch (QuranMode.fromPath(state.pathParameters['mode'])) {
+        QuranMode.visual => const MushafReaderScreen(withAudio: false),
+        QuranMode.audiovisual => const MushafReaderScreen(withAudio: true),
+        QuranMode.audio => const QuranAudioScreen(),
+      },
+    ),
     StatefulShellRoute(
       navigatorContainerBuilder:
           (context, shell, children) => _BranchStack(
@@ -60,7 +75,7 @@ GoRouter buildRouter(String initialLocation) => GoRouter(
           routes: [
             GoRoute(
               path: '/quran',
-              builder: (_, __) => const PendingScreen(quran: true),
+              builder: (_, __) => const QuranGate(),
             ),
           ],
         ),

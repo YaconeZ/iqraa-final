@@ -11,6 +11,9 @@ import '../../core/widgets/app_card.dart';
 import '../../core/widgets/glass_nav_bar.dart' show NativeNavGate;
 import '../../core/widgets/page_insets.dart';
 import '../../l10n/app_localizations.dart';
+import '../quran/data/quran_prefs.dart';
+import '../quran/ui/quran_strings.dart';
+import '../quran/ui/riwaya_picker.dart';
 
 /// Ajustes. Solo opciones que funcionan en esta versión y se aplican al instante:
 /// idioma, región, ubicación, método y escuela de cálculo, ajuste por oración,
@@ -173,6 +176,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
     if (ok != true) return;
     await ref.read(settingsProvider.notifier).resetAll();
+    ref.invalidate(quranRiwayaProvider); // resetAll vació las preferencias: vuelve a pedir la recitación
     if (mounted) context.go('/onboarding');
   }
 
@@ -207,6 +211,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final scale = _dragScale ?? s.textScale;
     final systemScale = MediaQuery.textScalerOf(context).scale(100) / 100 / s.textScale;
     final anyAdjust = s.adjust.any((e) => e != 0);
+    final qs = QuranStrings.of(context);
+    final riwaya = ref.watch(quranRiwayaProvider);
 
     final prayers = [(t.fajr, 0), (t.dhuhr, 1), (t.asr, 2), (t.maghrib, 3), (t.isha, 4)];
 
@@ -247,6 +253,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 subtitle: [region, s.regionTimezone].where((e) => e.isNotEmpty).join(' · '),
                 trailing: const Icon(Icons.chevron_right, color: AppColors.text2),
                 onTap: () => context.push('/onboarding?edit=1'),
+              ),
+            ]),
+
+            // ---- Corán ----
+            _group(t.navQuran, [
+              _Row(
+                icon: Icons.menu_book_outlined,
+                title: qs.settingsTitle,
+                subtitle: riwaya == null ? qs.settingsNone : (lang == 'ar' ? riwaya.nameAr : riwaya.nameLatin),
+                trailing: const Icon(Icons.chevron_right, color: AppColors.text2),
+                onTap: () => showRiwayaPicker(context),
               ),
             ]),
 
