@@ -291,6 +291,10 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
                   itemCount: MushafData.pageCount,
                   enableZoom: true,
                   maxScale: 3.0,
+                  // El reverso debe ser opaco: evita que el texto de la página
+                  // siguiente se vea atravesando la hoja mientras se arrastra lento.
+                  backsideOpacity: 0.0,
+                  paperColor: colors.bg,
                   onPageChanged: _onPageChanged,
                   onCenterTap: _toggleChrome,
                   itemBuilder: (context, i) => _pageWidget(data, colors, i),
