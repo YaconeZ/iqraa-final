@@ -248,14 +248,19 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
   }
 
   Widget _pageWidget(MushafData data, MushafColors colors, int index) {
-    final page = MushafPageView(
-      data: data,
-      pageNumber: index + 1,
-      colors: colors,
-      active: widget.withAudio ? _audio.activeAyah : _noActive,
-      selected: _selected,
-      onAyahTap: widget.withAudio ? (r) => _onAyahTap(data, r) : null,
-      onBlankTap: _toggleChrome,
+    final page = ColoredBox(
+      // El lienzo de cada página debe ser opaco. Si queda transparente,
+      // page_flip_view muestra el texto de la página inferior durante el arrastre.
+      color: colors.bg,
+      child: MushafPageView(
+        data: data,
+        pageNumber: index + 1,
+        colors: colors,
+        active: widget.withAudio ? _audio.activeAyah : _noActive,
+        selected: _selected,
+        onAyahTap: widget.withAudio ? (r) => _onAyahTap(data, r) : null,
+        onBlankTap: _toggleChrome,
+      ),
     );
     if (!widget.withAudio) return page;
     return InteractiveViewer(
