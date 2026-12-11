@@ -25,9 +25,25 @@ Future<void> main() async {
     systemNavigationBarContrastEnforced: false,
     systemStatusBarContrastEnforced: false,
   ));
-  await GlassShader.init();
+  // Arranque en paralelo: antes cada paso esperaba al anterior y el primer fotograma
+  // tardaba la suma de todos.
+  final prefsFuture = SharedPreferences.getInstance();
+  await Future.wait<void>([GlassShader.init(), _initAudioBackground()]);
+  final prefs = await prefsFuture;
+  // La historia diaria usa Amiri: se pide ya, en segundo plano, para que no
+  // haya salto de fuente ni tirón al abrir Inicio.
+  GoogleFonts.pendingFonts([GoogleFonts.amiri()]).catchError((_) => <void>[]);
+  runApp(
+    ProviderScope(
+      overrides: [prefsProvider.overrideWithValue(prefs)],
+      child: const IslamicApp(),
+    ),
+  );
+}
+
+/// Notificación, pantalla de bloqueo y audio con la pantalla apagada (sección del Corán).
+Future<void> _initAudioBackground() async {
   try {
-    // Notificación, pantalla de bloqueo y audio con la pantalla apagada (sección del Corán).
     await JustAudioBackground.init(
       androidNotificationChannelId: 'com.iqra.iqra.audio',
       androidNotificationChannelName: 'Iqra · Corán',
@@ -38,16 +54,6 @@ Future<void> main() async {
   } catch (_) {
     audioBackgroundReady = false; // el audio funciona igual, sin controles del sistema
   }
-  final prefs = await SharedPreferences.getInstance();
-  // La historia diaria usa Amiri: se pide ya, en segundo plano, para que no
-  // haya salto de fuente ni tirón al abrir Inicio.
-  GoogleFonts.pendingFonts([GoogleFonts.amiri()]).catchError((_) => <void>[]);
-  runApp(
-    ProviderScope(
-      overrides: [prefsProvider.overrideWithValue(prefs)],
-      child: const IslamicApp(),
-    ),
-  );
 }
 
 class IslamicApp extends ConsumerWidget {

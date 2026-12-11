@@ -26,7 +26,8 @@
   #continue-button { position:fixed; z-index:6; right:max(14px,env(safe-area-inset-right,0px) + 10px); bottom:calc(env(safe-area-inset-bottom,0px) + 20px); width:48px; height:48px; display:flex; align-items:center; justify-content:center; padding:0; border:1px solid rgba(240,247,255,.24); border-radius:16px; color:#fff; background:linear-gradient(145deg,rgba(239,247,255,.10),rgba(137,169,207,.035) 48%,rgba(255,255,255,.06)); box-shadow:0 10px 28px rgba(0,0,0,.26),inset 0 1px 0 rgba(255,255,255,.22),inset 0 -1px 0 rgba(255,255,255,.035); backdrop-filter:blur(22px) saturate(175%); -webkit-backdrop-filter:blur(22px) saturate(175%); opacity:0; visibility:hidden; pointer-events:none; transform:translateY(12px); transition:opacity .28s ease,visibility .28s ease,transform .28s ease,filter .18s ease; cursor:pointer; }
   #continue-button.visible { opacity:1; visibility:visible; pointer-events:auto; transform:translateY(0); }
   #continue-button:active { filter:brightness(1.18); transform:translateY(1px) scale(.97); }
-  .continue-arrow { font:400 28px/1 Arial,sans-serif; transform:translateX(1px); text-shadow:0 1px 8px rgba(0,0,0,.35); }
+  .continue-tick { width:26px; height:26px; display:block; fill:none; stroke:#fff; stroke-width:2.6; stroke-linecap:round; stroke-linejoin:round; filter:drop-shadow(0 1px 6px rgba(0,0,0,.35)); stroke-dasharray:26; stroke-dashoffset:26; }
+  #continue-button.visible .continue-tick { stroke-dashoffset:0; transition:stroke-dashoffset .5s cubic-bezier(.3,.7,.2,1) .18s; }
   .sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
   body.welcome-open #continue-button { opacity:0; visibility:hidden; pointer-events:none; }
   .country-info-kicker { margin:0; color:var(--accent); font:500 10px/1.2 "Avenir Next","Helvetica Neue",sans-serif; letter-spacing:.22em; text-transform:uppercase; }
@@ -40,25 +41,6 @@
   .timezone-picker label { display:block; margin-bottom:4px; color:var(--dim); font:10px/1.2 sans-serif; }
   .timezone-picker select { max-width:100%; padding:5px 8px; border:1px solid rgba(255,255,255,.18); border-radius:8px; background:#101723; color:var(--ink); font:11px sans-serif; }
 
-  .welcome { position:fixed; inset:0; z-index:10; display:grid; place-items:center; overflow:hidden; padding:calc(env(safe-area-inset-top,0px) + 24px) 26px calc(env(safe-area-inset-bottom,0px) + 24px); box-sizing:border-box; color:var(--ink); background:radial-gradient(ellipse at 50% 38%,rgba(14,25,42,.94),rgba(3,5,10,.985) 72%); opacity:1; transform:scale(1); filter:blur(0); transition:opacity 2s ease, transform 2.9s cubic-bezier(.2,.72,.18,1), filter 2s ease; }
-  .welcome::before { content:""; position:absolute; inset:0; pointer-events:none; opacity:.7; background-image:radial-gradient(1px 1px at 12% 19%,rgba(228,237,255,.9) 50%,transparent 100%),radial-gradient(1px 1px at 78% 14%,rgba(210,225,255,.75) 50%,transparent 100%),radial-gradient(1.5px 1.5px at 87% 37%,rgba(255,255,255,.85) 50%,transparent 100%),radial-gradient(1px 1px at 22% 67%,rgba(210,225,255,.6) 50%,transparent 100%),radial-gradient(1px 1px at 69% 78%,rgba(255,255,255,.7) 50%,transparent 100%),radial-gradient(1px 1px at 41% 10%,rgba(224,235,255,.7) 50%,transparent 100%),radial-gradient(1px 1px at 8% 88%,rgba(210,225,255,.6) 50%,transparent 100%); }
-  .welcome::after { content:""; position:absolute; width:min(78vw,520px); aspect-ratio:1; left:50%; top:35%; transform:translate(-50%,-50%); pointer-events:none; background:radial-gradient(circle,rgba(39,61,93,.16),transparent 68%); }
-  .welcome-content { position:relative; z-index:1; width:min(100%,390px); display:flex; flex-direction:column; align-items:center; text-align:center; }
-  .brand-mark { display:block; width:clamp(132px,37vw,188px); height:auto; object-fit:contain; filter:drop-shadow(0 0 22px rgba(210,225,246,.12)); }
-  .brand-name { margin:13px 0 0; color:#f7f7f5; font:500 13px/1.2 "Avenir Next","Helvetica Neue",sans-serif; letter-spacing:.52em; text-indent:.52em; }
-  .welcome-form { width:100%; margin-top:clamp(44px,8vh,72px); display:flex; flex-direction:column; align-items:stretch; }
-  .welcome-form h1 { margin:0; color:#f4f5f8; font:400 clamp(27px,7vw,34px)/1.18 "Avenir Next","Helvetica Neue","Segoe UI",sans-serif; letter-spacing:.01em; }
-  .welcome-form p { margin:11px 0 28px; color:var(--dim); font:300 14px/1.55 "Avenir Next","Helvetica Neue",sans-serif; }
-  .name-input { width:100%; height:56px; box-sizing:border-box; padding:0 18px; border:1px solid rgba(232,238,247,.22); border-radius:15px; outline:none; background:rgba(12,18,28,.72); color:#fff; font:400 16px/1 "Avenir Next","Helvetica Neue",sans-serif; letter-spacing:.02em; transition:border-color .2s,box-shadow .2s,background .2s; }
-  .name-input::placeholder { color:rgba(230,237,246,.38); }
-  .name-input:focus { border-color:rgba(220,195,143,.72); background:rgba(15,22,33,.9); box-shadow:0 0 0 3px rgba(220,195,143,.09); }
-  .next-button { display:flex; justify-content:center; align-items:center; gap:13px; height:54px; margin-top:15px; border:1px solid rgba(236,219,184,.38); border-radius:15px; background:linear-gradient(135deg,#d8bd88,#b89a64); color:#17140f; font:600 15px/1 "Avenir Next","Helvetica Neue",sans-serif; letter-spacing:.045em; box-shadow:0 10px 35px rgba(177,145,90,.17); transition:transform .18s ease,filter .18s ease,opacity .18s ease; cursor:pointer; }
-  .next-button:not(:disabled):active { transform:scale(.985); filter:brightness(1.08); }
-  .next-button:disabled { opacity:.42; cursor:default; box-shadow:none; }
-  .button-arrow { font-size:20px; font-weight:400; line-height:.7; transform:translateY(-1px); }
-  .privacy-note { margin:17px 8px 0; color:rgba(221,230,242,.38); font:300 11px/1.45 "Avenir Next","Helvetica Neue",sans-serif; letter-spacing:.015em; }
-  .welcome-error { min-height:18px; margin-top:10px; color:#ffb4a8; font:12px/1.4 sans-serif; }
-  .welcome.leaving { opacity:0; transform:scale(1.08); filter:blur(10px); pointer-events:none; }
   .space-warp { position:fixed; inset:0; z-index:11; overflow:hidden; visibility:hidden; pointer-events:none; opacity:0; background:radial-gradient(ellipse at center,rgba(8,16,29,.04) 0%,rgba(2,4,9,.12) 42%,rgba(1,2,5,.66) 100%); }
   body.entering-planet .space-warp { visibility:visible; animation:warp-fade 2.9s ease-in-out both; }
   .space-warp::before { content:""; position:absolute; inset:-40%; opacity:0; transform:scale(.22); background-image:radial-gradient(2px 13px at 12% 20%,rgba(255,255,255,.9) 20%,transparent 100%),radial-gradient(1.5px 10px at 26% 73%,rgba(206,226,255,.9) 20%,transparent 100%),radial-gradient(2px 15px at 39% 34%,rgba(255,255,255,.85) 20%,transparent 100%),radial-gradient(1.5px 12px at 58% 16%,rgba(220,234,255,.9) 20%,transparent 100%),radial-gradient(2px 14px at 76% 62%,rgba(255,255,255,.9) 20%,transparent 100%),radial-gradient(1.5px 10px at 89% 38%,rgba(204,223,255,.8) 20%,transparent 100%),radial-gradient(2px 12px at 67% 87%,rgba(255,255,255,.9) 20%,transparent 100%),radial-gradient(1.5px 11px at 18% 89%,rgba(220,234,255,.85) 20%,transparent 100%); }
@@ -69,12 +51,6 @@
   @keyframes warp-flash { 0%,100%{opacity:0;transform:scale(.25)} 58%{opacity:.9;transform:scale(1.15)} 82%{opacity:.18;transform:scale(1.55)} }
   @keyframes warp-fade { 0%{opacity:0} 18%{opacity:.72} 63%{opacity:.42} 100%{opacity:0} }
   @keyframes planet-approach { 0%{transform:scale(.92)} 68%{transform:scale(1.28)} 100%{transform:scale(1)} }
-  @media (max-height:700px) {
-    .brand-mark { width:clamp(106px,25vh,150px); }
-    .brand-name { margin-top:8px; }
-    .welcome-form { margin-top:clamp(24px,5vh,42px); }
-    .welcome-form p { margin:8px 0 18px; }
-  }
   @media (prefers-reduced-motion:reduce) {
     *,*::before,*::after { scroll-behavior:auto !important; transition-duration:.01ms !important; animation-duration:.01ms !important; }
   }
@@ -89,16 +65,10 @@
   .country-info > * { position:relative; z-index:1; }
   .country-timezone-row { border-top-color:rgba(245,249,255,.16); }
   .timezone-picker select { border-color:rgba(241,247,255,.25); background:linear-gradient(135deg,rgba(235,245,255,.16),rgba(120,151,190,.10)); box-shadow:inset 0 1px 0 rgba(255,255,255,.12); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); }
-  .welcome-form { box-sizing:border-box; padding:26px 20px 21px; border:1px solid rgba(231,241,255,.15); border-radius:26px; background:linear-gradient(145deg,rgba(228,240,255,.075),rgba(100,130,170,.035) 48%,rgba(255,255,255,.05)); box-shadow:0 18px 52px rgba(0,0,0,.18),inset 0 1px 0 rgba(255,255,255,.13); backdrop-filter:blur(16px) saturate(135%); -webkit-backdrop-filter:blur(16px) saturate(135%); }
-  .name-input { border-color:rgba(230,240,255,.26); background:linear-gradient(135deg,rgba(230,242,255,.13),rgba(100,127,163,.075)); box-shadow:inset 0 1px 0 rgba(255,255,255,.11),0 8px 24px rgba(0,0,0,.10); backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px); }
-  .name-input:focus { border-color:rgba(240,221,181,.72); background:linear-gradient(135deg,rgba(235,243,255,.18),rgba(128,153,185,.10)); box-shadow:0 0 0 3px rgba(220,195,143,.10),inset 0 1px 0 rgba(255,255,255,.17); }
-  .next-button { border-color:rgba(255,245,220,.48); background:linear-gradient(135deg,rgba(243,221,173,.88),rgba(203,174,120,.80) 50%,rgba(169,143,97,.82)); box-shadow:0 12px 34px rgba(177,145,90,.19),inset 0 1px 0 rgba(255,255,255,.55),inset 0 -1px 0 rgba(89,66,31,.16); backdrop-filter:blur(16px) saturate(145%); -webkit-backdrop-filter:blur(16px) saturate(145%); }
-  .next-button:not(:disabled):active { box-shadow:0 6px 20px rgba(177,145,90,.22),inset 0 1px 0 rgba(255,255,255,.62); }
   html.native-liquid-glass #country-label, html.native-liquid-glass .country-info { background:rgba(214,230,250,.035); border-color:rgba(244,249,255,.18); box-shadow:inset 0 1px 0 rgba(255,255,255,.16); backdrop-filter:none; -webkit-backdrop-filter:none; }
   @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
-    .top,.bottom,#country-label,.country-info,.welcome-form,.name-input,.next-button { background-color:rgba(11,18,29,.88); }
+    .top,.bottom,#country-label,.country-info { background-color:rgba(11,18,29,.88); }
   }
-  @media (max-width:360px) { .welcome-form { padding:22px 16px 18px; } }
   /* El encabezado queda como texto limpio, sin placa ni acabado glass. */
   .top { left:0; right:0; width:auto; max-width:none; transform:none; box-sizing:border-box; padding:calc(env(safe-area-inset-top,0px) + 28px) 24px 0; border:0; border-radius:0; background:transparent; box-shadow:none; backdrop-filter:none; -webkit-backdrop-filter:none; }
   .bilingual { display:flex; flex-direction:column; align-items:center; }
@@ -187,6 +157,113 @@
     #country-label { top:calc(env(safe-area-inset-top,0px) + 128px); }
     .country-info { max-height:calc(100vh - 250px); }
   }
+
+  /* =====================================================================
+     Pantalla del nombre v2 — SOLO afecta a .welcome (el planeta no se toca).
+     Sin backdrop-filter ni filter animado: todo son degradados y transform/opacity,
+     que van por la GPU y no obligan a repintar mientras el planeta corre detrás.
+     ===================================================================== */
+  .welcome { --m:clamp(124px,36vw,150px); --g1:#f7e1a6; --g2:#e2b659; --g3:#b98a3e; --mist:rgba(205,219,243,.66);
+    position:fixed; inset:0; z-index:10; display:flex; box-sizing:border-box; overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:none;
+    padding:calc(env(safe-area-inset-top,0px) + 18px) 22px calc(env(safe-area-inset-bottom,0px) + 18px); color:var(--ink);
+    background:radial-gradient(120% 75% at 50% 0%,#0c2149 0%,#071329 46%,#02050d 100%);
+    opacity:1; transform:scale(1); transition:opacity 2s ease, transform 2.9s cubic-bezier(.2,.72,.18,1); }
+  .welcome::-webkit-scrollbar { display:none; }
+  .welcome.leaving { opacity:0; transform:scale(1.06); pointer-events:none; }
+  .welcome::before { content:""; position:absolute; inset:0; pointer-events:none; opacity:.8; animation:w-twinkle 7s ease-in-out infinite alternate;
+    background-image:radial-gradient(1px 1px at 12% 19%,rgba(228,237,255,.9) 50%,transparent 100%),radial-gradient(1px 1px at 78% 14%,rgba(210,225,255,.75) 50%,transparent 100%),radial-gradient(1.5px 1.5px at 87% 37%,rgba(255,255,255,.85) 50%,transparent 100%),radial-gradient(1px 1px at 22% 67%,rgba(210,225,255,.6) 50%,transparent 100%),radial-gradient(1px 1px at 69% 78%,rgba(255,255,255,.7) 50%,transparent 100%),radial-gradient(1px 1px at 41% 10%,rgba(224,235,255,.7) 50%,transparent 100%),radial-gradient(1px 1px at 8% 88%,rgba(210,225,255,.6) 50%,transparent 100%),radial-gradient(1.5px 1.5px at 93% 82%,rgba(247,225,166,.8) 50%,transparent 100%),radial-gradient(1px 1px at 55% 92%,rgba(247,225,166,.6) 50%,transparent 100%); }
+  .welcome-aurora { position:absolute; inset:0; overflow:hidden; pointer-events:none; }
+  .welcome-aurora i { position:absolute; display:block; width:112vw; height:112vw; border-radius:50%; will-change:transform; }
+  .welcome-aurora .a1 { left:50%; top:-26vw; margin-left:-56vw; background:radial-gradient(circle,rgba(236,176,70,.17),rgba(236,176,70,0) 60%); animation:w-drift-a 15s ease-in-out infinite alternate; }
+  .welcome-aurora .a2 { left:-48vw; bottom:-52vw; background:radial-gradient(circle,rgba(38,96,205,.34),rgba(38,96,205,0) 64%); animation:w-drift-b 19s ease-in-out infinite alternate; }
+  .welcome-aurora .a3 { right:-58vw; top:26%; background:radial-gradient(circle,rgba(92,74,196,.20),rgba(92,74,196,0) 62%); animation:w-drift-c 23s ease-in-out infinite alternate; }
+  @keyframes w-drift-a { to { transform:translate3d(5vw,4vw,0) scale(1.12); } }
+  @keyframes w-drift-b { to { transform:translate3d(9vw,-6vw,0) scale(1.1); } }
+  @keyframes w-drift-c { to { transform:translate3d(-8vw,7vw,0) scale(1.14); } }
+  @keyframes w-twinkle { from { opacity:.55; } to { opacity:.95; } }
+  @keyframes w-rise { from { opacity:0; transform:translate3d(0,16px,0); } to { opacity:1; transform:none; } }
+  @keyframes w-fade { from { opacity:0; } to { opacity:1; } }
+  @keyframes w-draw { from { stroke-dashoffset:1; } to { stroke-dashoffset:0; } }
+  @keyframes w-sheen { 0%,58% { transform:translate3d(-170%,0,0) skewX(-18deg); } 100% { transform:translate3d(300%,0,0) skewX(-18deg); } }
+
+  .welcome-content { position:relative; z-index:1; width:min(100%,390px); margin:auto; display:flex; flex-direction:column; align-items:center; text-align:center; }
+  .brand { position:relative; width:100%; display:flex; flex-direction:column; align-items:center; padding-top:calc(var(--m) * .78); animation:w-rise .9s cubic-bezier(.2,.8,.2,1) .05s backwards; }
+  .brand-arch { position:absolute; left:50%; top:0; z-index:-1; width:calc(var(--m) * 2.25); height:auto; transform:translateX(-50%); overflow:visible; pointer-events:none;
+    -webkit-mask-image:linear-gradient(#000 40%,transparent 78%); mask-image:linear-gradient(#000 40%,transparent 78%); }
+  .brand-arch path { fill:none; stroke:url(#arch-gold); stroke-width:1.4; stroke-linecap:round; stroke-linejoin:round; stroke-dasharray:1; stroke-dashoffset:0; animation:w-draw 1.8s cubic-bezier(.3,.6,.2,1) .15s backwards; filter:drop-shadow(0 0 5px rgba(226,182,89,.45)); }
+  .brand-arch .arch-inner { stroke-width:.8; opacity:.5; filter:none; }
+  .brand-mark { display:block; width:var(--m); height:auto; object-fit:contain; filter:drop-shadow(0 0 24px rgba(247,225,166,.22)); }
+  .brand-name { margin:12px 0 0; font:600 12px/1.2 "Avenir Next","Helvetica Neue","Segoe UI",Roboto,sans-serif; letter-spacing:.56em; text-indent:.56em; }
+  .brand-name .primary-text { background:linear-gradient(90deg,#f7e1a6,#e2b659); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .brand-name .arabic-line { display:none; }
+
+  .welcome-form { position:relative; width:100%; box-sizing:border-box; margin-top:clamp(22px,4.6vh,40px); padding:26px 20px 18px; display:flex; flex-direction:column; align-items:stretch;
+    border:1px solid transparent; border-radius:28px;
+    background:linear-gradient(160deg,rgba(15,33,68,.94),rgba(6,14,32,.96)) padding-box,linear-gradient(150deg,rgba(247,225,166,.66),rgba(120,150,210,.16) 38%,rgba(247,225,166,.05) 64%,rgba(226,182,89,.40)) border-box;
+    box-shadow:0 26px 60px rgba(0,0,0,.46),inset 0 1px 0 rgba(255,255,255,.08); animation:w-fade .8s ease .2s backwards; }
+  .welcome-form::before { content:""; position:absolute; inset:0; border-radius:inherit; pointer-events:none; background:radial-gradient(110% 55% at 50% 0%,rgba(247,225,166,.10),transparent 62%); }
+  .welcome-form > * { position:relative; animation:w-rise .7s cubic-bezier(.2,.8,.2,1) backwards; }
+  .welcome-form > :nth-child(1) { animation-delay:.34s; } .welcome-form > :nth-child(2) { animation-delay:.40s; }
+  .welcome-form > :nth-child(3) { animation-delay:.48s; } .welcome-form > :nth-child(4) { animation-delay:.56s; }
+  .welcome-form > :nth-child(5) { animation-delay:.64s; }
+  .welcome-form h1 { margin:0; font:600 clamp(26px,7.2vw,31px)/1.2 "Avenir Next","Helvetica Neue","Segoe UI",Roboto,sans-serif; letter-spacing:.005em; }
+  .welcome-form h1 .primary-text { background:linear-gradient(180deg,#ffffff 25%,#f1d99f 100%); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .welcome-form > p:not(.privacy-note) { margin:9px 0 22px; color:var(--mist); font:400 14px/1.5 "Avenir Next","Helvetica Neue","Segoe UI",Roboto,sans-serif; }
+  .welcome .arabic-line { width:auto; margin:4px 0 0; padding:0; border:0; color:rgba(241,214,150,.8); font:400 14px/1.4 "Noto Naskh Arabic","Noto Sans Arabic","Segoe UI",sans-serif; letter-spacing:0; text-shadow:none; }
+  .welcome .arabic-line:empty, .welcome .primary-text:empty { display:none; }
+
+  .name-field { position:relative; display:block; }
+  .field-icon { position:absolute; left:17px; top:50%; width:21px; height:21px; margin-top:-10.5px; fill:none; stroke:rgba(200,214,240,.5); stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; pointer-events:none; transition:stroke .25s ease, transform .35s cubic-bezier(.34,1.56,.64,1); }
+  .name-field:focus-within .field-icon { stroke:var(--g1); transform:scale(1.08); }
+  .name-input { width:100%; height:58px; box-sizing:border-box; padding:0 18px 0 51px; border:1px solid rgba(190,208,240,.20); border-radius:16px; outline:none; -webkit-appearance:none; appearance:none; color:#fff; caret-color:var(--g1);
+    background:linear-gradient(135deg,rgba(120,160,230,.11),rgba(60,90,150,.05)); font:500 17px/1 "Avenir Next","Helvetica Neue","Segoe UI",Roboto,sans-serif; letter-spacing:.02em;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.06); transition:border-color .25s ease, box-shadow .25s ease, background .25s ease; }
+  .name-input::placeholder { color:rgba(214,226,246,.38); font-weight:400; }
+  .name-input:focus { border-color:rgba(247,225,166,.72); background:linear-gradient(135deg,rgba(150,185,245,.15),rgba(70,100,165,.08)); box-shadow:0 0 0 4px rgba(226,182,89,.13),0 10px 28px rgba(226,182,89,.10),inset 0 1px 0 rgba(255,255,255,.10); }
+
+  .next-button { position:relative; overflow:hidden; display:flex; justify-content:center; align-items:center; gap:12px; height:58px; margin-top:14px; padding:0 18px; border:0; border-radius:16px; cursor:pointer; -webkit-tap-highlight-color:transparent;
+    color:#1b1306; font:700 16px/1 "Avenir Next","Helvetica Neue","Segoe UI",Roboto,sans-serif; letter-spacing:.03em;
+    background:linear-gradient(135deg,#f9e6b3 0%,#e6bd62 48%,#c4944a 100%);
+    box-shadow:0 14px 34px rgba(226,182,89,.28),inset 0 1px 0 rgba(255,255,255,.66),inset 0 -2px 0 rgba(120,80,20,.18);
+    transition:transform .2s cubic-bezier(.2,.8,.2,1), filter .2s ease, box-shadow .3s ease, background .3s ease, color .3s ease; }
+  .next-button::after { content:""; position:absolute; top:0; bottom:0; left:0; width:55%; pointer-events:none; background:linear-gradient(100deg,transparent,rgba(255,255,255,.55),transparent); transform:translate3d(-170%,0,0) skewX(-18deg); animation:w-sheen 3.8s ease-in-out 1.4s infinite; }
+  .next-button > * { position:relative; z-index:1; }
+  .next-button:not(:disabled):active { transform:scale(.97); filter:brightness(1.06); }
+  .next-button:disabled { cursor:default; color:rgba(214,226,246,.5); background:linear-gradient(135deg,rgba(120,150,210,.17),rgba(70,100,160,.10)); box-shadow:inset 0 0 0 1px rgba(190,208,240,.15); }
+  .next-button:disabled::after { animation:none; opacity:0; }
+  .next-button .bilingual { flex-direction:row; align-items:baseline; gap:8px; }
+  .next-button .arabic-line { margin:0; font-size:14px; font-weight:500; color:inherit; opacity:.7; }
+  .next-button .arabic-line::before { content:"·"; margin-inline-end:8px; opacity:.7; }
+  .button-tick { display:grid; place-items:center; flex:0 0 auto; width:28px; height:28px; border-radius:50%; background:rgba(27,19,6,.14); transition:background .3s ease; }
+  .next-button:disabled .button-tick { background:rgba(190,208,240,.10); }
+  .button-tick svg { width:18px; height:18px; display:block; fill:none; stroke:currentColor; stroke-width:3; stroke-linecap:round; stroke-linejoin:round; stroke-dasharray:24; stroke-dashoffset:0; transition:stroke-dashoffset .45s cubic-bezier(.3,.7,.2,1) .08s; }
+  .next-button:disabled .button-tick svg { stroke-dashoffset:24; transition-duration:.15s; transition-delay:0s; }
+
+  .privacy-note { margin:15px 6px 0; text-align:center; color:rgba(200,214,240,.48); font:400 12px/1.45 "Avenir Next","Helvetica Neue","Segoe UI",Roboto,sans-serif; }
+  .privacy-note .primary-text::before { content:""; display:inline-block; width:11px; height:11px; margin-inline-end:6px; vertical-align:-1px; background:currentColor; opacity:.8;
+    -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 10V7a5 5 0 0 1 10 0v3h1a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h1zm2 0h6V7a3 3 0 0 0-6 0v3z'/%3E%3C/svg%3E") center/contain no-repeat;
+    mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 10V7a5 5 0 0 1 10 0v3h1a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h1zm2 0h6V7a3 3 0 0 0-6 0v3z'/%3E%3C/svg%3E") center/contain no-repeat; }
+  .privacy-note .arabic-line { margin-top:2px; font-size:12px; color:rgba(241,214,150,.55); }
+  .welcome-error { min-height:0; margin:0; color:#ffb4a8; font:12px/1.4 sans-serif; }
+  .welcome-error:not(:has(.primary-text:not(:empty))) { display:none; }
+
+  /* Pantallas bajas (y teclado abierto): se compacta en vez de recortar. */
+  @media (max-height:720px) {
+    .welcome { --m:clamp(92px,17vh,118px); } .brand-name { margin-top:8px; }
+    .welcome-form { margin-top:16px; padding:20px 16px 14px; } .welcome-form > p:not(.privacy-note) { margin:6px 0 16px; }
+    .name-input, .next-button { height:54px; }
+  }
+  @media (max-height:560px) {
+    .brand-arch, .brand-name { display:none; } .welcome { --m:78px; } .brand { padding-top:0; }
+    .welcome-form { margin-top:10px; padding:16px 14px 12px; } .welcome-form > p:not(.privacy-note) { display:none; } .welcome-form h1 { font-size:22px; }
+    .welcome-form h1 + p + .name-field { margin-top:12px; }
+    .privacy-note { margin-top:10px; } .privacy-note .arabic-line { display:none; }
+  }
+  @media (max-width:360px) { .welcome { padding-left:16px; padding-right:16px; } .welcome-form { padding-left:14px; padding-right:14px; } }
+  @media (prefers-reduced-motion:reduce) {
+    .welcome *, .welcome::before, .welcome::after, .next-button::after { animation:none !important; }
+    .brand-arch path { stroke-dashoffset:0 !important; }
+  }
 </style>
   <script type="module" crossorigin src="./assets/index-BoyfBdxe.js"></script>
 </head>
@@ -203,7 +280,7 @@
   <div class="country-timezone-row"><span id="country-timezone" class="bilingual"><span class="primary-text"></span><span class="arabic-line" lang="ar"></span></span><span id="country-offset"></span></div>
   <div class="timezone-picker" id="timezone-picker" hidden><label for="country-timezone-select" class="bilingual"><span class="primary-text">Choose a time zone for this region</span><span class="arabic-line" lang="ar">اختر منطقة زمنية لهذه المنطقة</span></label><select id="country-timezone-select"></select></div>
 </aside>
-<button id="continue-button" type="button" aria-hidden="true" aria-label="Continue"><span class="continue-arrow" aria-hidden="true">&gt;</span><span class="sr-only">Continue</span></button>
+<button id="continue-button" type="button" aria-hidden="true" aria-label="Continue"><svg class="continue-tick" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path pathLength="26" d="M5 12.8l4.6 4.6L19.2 7"/></svg><span class="sr-only">Continue</span></button>
 <section id="islamic-app" aria-label="Aplicación Iqra">
   <header class="app-header"><div><h1>Iqra</h1><p id="app-greeting">Tu espacio islámico diario<br><span lang="ar">مساحتك الإسلامية اليومية</span></p></div><button class="app-settings" data-page="settings" aria-label="Ajustes">⚙</button></header>
   <main class="app-page active" data-page="home">
@@ -219,14 +296,25 @@
   <nav class="app-nav" aria-label="Navegación principal"><button class="active" data-page="home">Inicio<span class="nav-ar">الرئيسية</span></button><button data-page="calendar">Calendario<span class="nav-ar">التقويم</span></button><button data-page="quran">Corán<span class="nav-ar">القرآن</span></button><button data-page="hadith">Hadices<span class="nav-ar">الأحاديث</span></button><button data-page="qibla">Qibla<span class="nav-ar">القبلة</span></button><button data-page="settings">Ajustes<span class="nav-ar">الإعدادات</span></button></nav>
 </section>
 <section class="welcome" id="welcome" aria-labelledby="welcome-title">
+  <div class="welcome-aurora" aria-hidden="true"><i class="a1"></i><i class="a2"></i><i class="a3"></i></div>
   <div class="welcome-content">
-    <img class="brand-mark" src="./iqra-mark.png" alt="Caligrafía de Iqra">
-    <p class="brand-name bilingual"><span class="primary-text">IQRA</span><span class="arabic-line" lang="ar">اقرأ</span></p>
+    <div class="brand">
+      <svg class="brand-arch" viewBox="0 0 340 400" aria-hidden="true" focusable="false">
+        <defs><linearGradient id="arch-gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f7e1a6"/><stop offset=".5" stop-color="#e2b659" stop-opacity=".85"/><stop offset="1" stop-color="#b98a3e" stop-opacity="0"/></linearGradient></defs>
+        <path pathLength="1" d="M16 400V214C16 176 42 152 78 148C116 143 146 118 170 8C194 118 224 143 262 148C298 152 324 176 324 214V400"/>
+        <path class="arch-inner" pathLength="1" d="M34 400V218C34 188 56 170 86 166C126 160 152 134 170 48C188 134 214 160 254 166C284 170 306 188 306 218V400"/>
+      </svg>
+      <img class="brand-mark" src="./iqra-mark.png" alt="Caligrafía de Iqra">
+      <p class="brand-name bilingual"><span class="primary-text">IQRA</span><span class="arabic-line" lang="ar">اقرأ</span></p>
+    </div>
     <form class="welcome-form" id="welcome-form" novalidate>
       <h1 id="welcome-title" class="bilingual"><span class="primary-text">Enter your name</span><span class="arabic-line" lang="ar">أدخل اسمك</span></h1>
       <p class="bilingual"><span class="primary-text">What would you like us to call you?</span><span class="arabic-line" lang="ar">كيف تحب أن نناديك؟</span></p>
-      <input class="name-input" id="user-name" name="name" type="text" autocomplete="given-name" enterkeyhint="go" maxlength="40" placeholder="Your name" aria-label="Your name" required>
-      <button class="next-button" id="next-button" type="submit" disabled><span class="bilingual"><span class="primary-text">Next</span><span class="arabic-line" lang="ar">التالي</span></span><span class="button-arrow" aria-hidden="true">→</span></button>
+      <div class="name-field">
+        <svg class="field-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="3.6"/><path d="M4.8 20c.6-3.7 3.4-5.8 7.2-5.8s6.6 2.1 7.2 5.8"/></svg>
+        <input class="name-input" id="user-name" name="name" type="text" dir="auto" autocomplete="given-name" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="go" maxlength="40" placeholder="Your name" aria-label="Your name" required>
+      </div>
+      <button class="next-button" id="next-button" type="submit" disabled><span class="bilingual"><span class="primary-text">Next</span><span class="arabic-line" lang="ar">التالي</span></span><span class="button-tick" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path pathLength="24" d="M5 12.8l4.6 4.6L19.2 7"/></svg></span></button>
       <p class="privacy-note bilingual"><span class="primary-text">Your name is stored only on this device.</span><span class="arabic-line" lang="ar">يُحفظ اسمك على هذا الجهاز فقط</span></p>
       <div class="welcome-error bilingual" id="welcome-error" aria-live="polite"><span class="primary-text"></span><span class="arabic-line" lang="ar"></span></div>
     </form>

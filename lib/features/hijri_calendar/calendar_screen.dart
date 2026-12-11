@@ -188,27 +188,29 @@ class _CalendarGlassPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onHorizontalDragEnd: (details) {
-        final velocity = details.primaryVelocity ?? 0;
-        if (velocity.abs() < 80) return;
-        onSwipe(velocity < 0 ? 1 : -1);
-      },
-      child: Column(
-        children: [
-          GlassSurface(
-            radius: 28,
-            child: _CalendarHeader(
-              month: month,
-              hs: hs,
-              locale: locale,
-              onPrevious: onPrevious,
-              onNext: onNext,
-            ),
+    return Column(
+      children: [
+        GlassSurface(
+          radius: 28,
+          child: _CalendarHeader(
+            month: month,
+            hs: hs,
+            locale: locale,
+            onPrevious: onPrevious,
+            onNext: onNext,
           ),
-          const SizedBox(height: 8),
-          GlassSurface(
+        ),
+        const SizedBox(height: 8),
+        // Deslizar SOBRE la cuadrícula cambia de mes; fuera de ella el gesto pasa al
+        // deslizamiento entre secciones (PageView del shell).
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onHorizontalDragEnd: (details) {
+            final velocity = details.primaryVelocity ?? 0;
+            if (velocity.abs() < 80) return;
+            onSwipe(velocity < 0 ? 1 : -1);
+          },
+          child: GlassSurface(
             radius: 24,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(8, 10, 8, 10),
@@ -223,8 +225,8 @@ class _CalendarGlassPanel extends StatelessWidget {
               ),
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

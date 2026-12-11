@@ -90,3 +90,10 @@ Para cambiarlo, sustituye el PNG (transparente) manteniendo el nombre.
   (`FOREGROUND_SERVICE` + `FOREGROUND_SERVICE_MEDIA_PLAYBACK`) no depende de él.
 - **Pendiente:** API v4 de MP3Quran (solo está verificado `/v4/reciters`; falta leer `openapi.json`) y resaltado por
   palabra, que solo existe en la v4. Hasta entonces el resaltado es por aleya, con la API v3.
+
+## v0.4.7
+- **Menú del nombre** (`assets/earth/index.html`, solo la sección `.welcome`): degradados, arco inspirado en el icono, campo con icono, botón dorado con tick, sin `backdrop-filter`, se compacta con el teclado abierto. El JS del planeta no se tocó (mismos IDs/clases).
+- **Botón Continuar** del planeta: tick en vez de flecha (misma caja y posición, el cristal nativo no cambia).
+- **Deslizamiento entre secciones**: `PageView` en `core/navigation/app_router.dart` (sigue al dedo, secciones vivas, solo la visible con tickers activos). En el calendario, deslizar sobre la cuadrícula cambia de mes; fuera de ella cambia de sección.
+- **Icono**: `tool/generate_app_icon.py` (fuente `tool/app_icon_source.png`) genera el icono clásico y el adaptativo. Pantalla de arranque oscura (sin destello blanco).
+- Arranque: audio de fondo, shader y preferencias se inicializan en paralelo.

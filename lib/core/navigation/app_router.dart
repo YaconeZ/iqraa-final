@@ -52,9 +52,10 @@ GoRouter buildRouter(String initialLocation) => GoRouter(
     ),
     StatefulShellRoute(
       navigatorContainerBuilder:
-          (context, shell, children) => _BranchStack(
+          (context, shell, children) => _BranchPager(
             currentIndex: shell.currentIndex,
             children: children,
+            onSwiped: (i) => shell.goBranch(i),
           ),
       builder: (context, state, shell) => _Shell(shell: shell),
       branches: [
@@ -97,66 +98,130 @@ GoRouter buildRouter(String initialLocation) => GoRouter(
   ],
 );
 
-/// Mantiene vivas todas las secciones y desliza suavemente la que entra.
-/// Sin capas de opacidad, para no estropear el desenfoque del cristal.
-class _BranchStack extends StatelessWidget {
+/// Contenedor de las cinco secciones: un [PageView] que sigue al dedo y se ajusta con
+/// física real al soltar (se puede deslizar entre secciones desde cualquier punto).
+///
+/// - Todas las secciones siguen vivas, como antes (no pierden desplazamiento ni estado).
+/// - Solo la visible tiene los tickers activos (`TickerMode`): los temporizadores y animaciones
+///   de las demás (cielo del calendario, brújula, cuenta atrás…) siguen en pausa.
+/// - Las secciones fuera de pantalla no se maquetan ni se pintan (las guarda el PageView).
+/// - Sin capas de opacidad: solo se desplaza, para no estropear el desenfoque del cristal.
+/// - Al pulsar la barra de navegación, la sección entra deslizando con la misma curva y
+///   duración que el fundido del fondo.
+class _BranchPager extends ConsumerStatefulWidget {
   final int currentIndex;
   final List<Widget> children;
-  const _BranchStack({required this.currentIndex, required this.children});
+  final ValueChanged<int> onSwiped;
+  const _BranchPager({
+    required this.currentIndex,
+    required this.children,
+    required this.onSwiped,
+  });
+
+  @override
+  ConsumerState<_BranchPager> createState() => _BranchPagerState();
+}
+
+class _BranchPagerState extends ConsumerState<_BranchPager> {
+  late final PageController _controller =
+      PageController(initialPage: widget.currentIndex);
+
+  /// Animaciones lanzadas desde la barra de navegación: mientras dura una, los avisos
+  /// intermedios del PageView no son gestos del usuario y se ignoran.
+  int _animating = 0;
+
+  @override
+  void didUpdateWidget(covariant _BranchPager oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.currentIndex != widget.currentIndex) {
+      _followShell(widget.currentIndex);
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  /// La barra (o el cristal que se arrastra) cambió de sección: la página la sigue.
+  Future<void> _followShell(int target) async {
+    if (!_controller.hasClients) return;
+    final page = _controller.page ?? target.toDouble();
+    // Si el cambio nació de un deslizamiento, la página ya va hacia allí por sí sola.
+    if (page.round() == target) return;
+    final hops = (page.round() - target).abs();
+    final extra = (hops - 1).clamp(0, 3).toInt();
+    _animating++;
+    try {
+      await _controller.animateToPage(
+        target,
+        duration: Duration(milliseconds: 320 + 70 * extra),
+        curve: Curves.easeOutCubic,
+      );
+    } finally {
+      _animating--;
+    }
+  }
+
+  void _onPageChanged(int index) {
+    if (_animating > 0) return;
+    if (index != widget.currentIndex) widget.onSwiped(index);
+  }
 
   @override
   Widget build(BuildContext context) {
-    final rtl = Directionality.of(context) == TextDirection.rtl;
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        for (var i = 0; i < children.length; i++)
-          Offstage(
-            offstage: i != currentIndex,
-            child: TickerMode(
-              enabled: i == currentIndex,
-              child: AnimatedSlide(
-                // Inactiva: parada a un lado (sin animar). Al activarse, entra deslizando.
-                offset:
-                    i == currentIndex
-                        ? Offset.zero
-                        : Offset(
-                          (i < currentIndex ? -0.08 : 0.08) * (rtl ? -1 : 1),
-                          0,
-                        ),
-                duration:
-                    i == currentIndex
-                        ? const Duration(milliseconds: 320)
-                        : Duration.zero,
-                curve: Curves.easeOutCubic,
-                child: RepaintBoundary(child: children[i]),
-              ),
+    final enabled = ref.watch(swipeNavEnabledProvider);
+    return PageView.builder(
+      controller: _controller,
+      physics:
+          enabled
+              ? const PageScrollPhysics()
+              : const NeverScrollableScrollPhysics(),
+      // Sin estiramiento ni brillo en los extremos: el cristal no se deforma al tirar.
+      scrollBehavior: ScrollConfiguration.of(
+        context,
+      ).copyWith(scrollbars: false, overscroll: false),
+      itemCount: widget.children.length,
+      onPageChanged: _onPageChanged,
+      itemBuilder:
+          (context, i) => TickerMode(
+            enabled: i == widget.currentIndex,
+            child: _KeepAlivePage(
+              child: RepaintBoundary(child: widget.children[i]),
             ),
           ),
-      ],
     );
   }
 }
 
-class _Shell extends ConsumerWidget {
+/// Evita que el PageView destruya una sección al salir de pantalla.
+class _KeepAlivePage extends StatefulWidget {
+  final Widget child;
+  const _KeepAlivePage({required this.child});
+
+  @override
+  State<_KeepAlivePage> createState() => _KeepAlivePageState();
+}
+
+class _KeepAlivePageState extends State<_KeepAlivePage>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return widget.child;
+  }
+}
+
+class _Shell extends StatelessWidget {
   final StatefulNavigationShell shell;
   const _Shell({required this.shell});
 
-  void _swipe(BuildContext context, WidgetRef ref, DragEndDetails d) {
-    // El calendario tiene su propio gesto para cambiar de mes; el shell no
-    // debe interpretarlo también como un cambio de sección.
-    if (shell.currentIndex == 1) return;
-    if (!ref.read(swipeNavEnabledProvider)) return;
-    final v = d.primaryVelocity ?? 0;
-    if (v.abs() < 400) return;
-    final rtl = Directionality.of(context) == TextDirection.rtl;
-    final forward = rtl ? v > 0 : v < 0;
-    final next = (shell.currentIndex + (forward ? 1 : -1)).clamp(0, 4);
-    if (next != shell.currentIndex) shell.goBranch(next);
-  }
-
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
     return ShellBackdrop(
       index: shell.currentIndex,
@@ -181,11 +246,8 @@ class _Shell extends ConsumerWidget {
             ),
           ],
         ),
-        body: GestureDetector(
-          behavior: HitTestBehavior.translucent,
-          onHorizontalDragEnd: (d) => _swipe(context, ref, d),
-          child: shell,
-        ),
+        // El deslizamiento entre secciones lo gestiona el PageView de [_BranchPager].
+        body: shell,
         bottomNavigationBar: GlassNavBar(
           selectedIndex: shell.currentIndex,
           onSelected:

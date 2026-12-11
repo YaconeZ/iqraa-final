@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Mismo negro azulado que AppColors.bg: sin destello blanco al abrir la app. -->
+    <color name="iqra_bg">#FF05070B</color>
+</resources>
