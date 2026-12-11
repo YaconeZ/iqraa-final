@@ -294,7 +294,7 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
                   // El reverso debe ser opaco: evita que el texto de la página
                   // siguiente se vea atravesando la hoja mientras se arrastra lento.
                   backsideOpacity: 0.0,
-                  paperColor: colors.bg,
+                  paperColor: night ? const Color(0xFF151D28) : colors.bg,
                   onPageChanged: _onPageChanged,
                   onCenterTap: _toggleChrome,
                   itemBuilder: (context, i) => _pageWidget(data, colors, i),
