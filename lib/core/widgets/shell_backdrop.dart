@@ -15,6 +15,7 @@ class ShellBackdrop extends StatefulWidget {
   static const homeIndex = 0;
   static const calendarIndex = 1;
   static const qiblaIndex = 4;
+  static const hadithIndex = 3;
 
   @override
   State<ShellBackdrop> createState() => _ShellBackdropState();
@@ -41,6 +42,9 @@ class _ShellBackdropState extends State<ShellBackdrop> {
     const calendarIndex = ShellBackdrop.calendarIndex;
     const qiblaIndex = ShellBackdrop.qiblaIndex;
     return AppBackground(
+      // Dúas/Hadices conserva el fondo oscuro y sus resplandores, pero sin la
+      // estrella geométrica del patrón base.
+      showMotif: index != ShellBackdrop.hadithIndex,
       child: Stack(
         fit: StackFit.expand,
         children: [

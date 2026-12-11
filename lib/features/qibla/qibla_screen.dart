@@ -95,7 +95,8 @@ class _DialState extends State<_Dial> with WidgetsBindingObserver {
 
   void _sync() {
     if (!_available) return;
-    if (_visible && _foreground) {
+    final active = _visible && _foreground;
+    if (active) {
       _sub ??= FlutterCompass.events!.listen(_onEvent);
     } else {
       _sub?.cancel();
@@ -107,19 +108,20 @@ class _DialState extends State<_Dial> with WidgetsBindingObserver {
       ((a - b + 540) % 360 - 180).abs();
 
   void _onEvent(CompassEvent e) {
+    final heading = e.heading;
+    if (heading == null || heading.isNaN || heading.isInfinite) return;
     final now = DateTime.now();
     final prev = _reading.value;
     if (prev != null) {
       if (now.difference(_last).inMilliseconds < 50) return;
-      final h = e.heading, ph = prev.heading;
-      if (h != null &&
-          ph != null &&
-          _angDiff(h, ph) < 0.7 &&
+      final ph = prev.heading;
+      if (ph != null &&
+          _angDiff(heading, ph) < 0.7 &&
           prev.accuracy == e.accuracy)
         return;
     }
     _last = now;
-    _reading.value = _Reading(e.heading, e.accuracy);
+    _reading.value = _Reading(heading, e.accuracy);
   }
 
   @override

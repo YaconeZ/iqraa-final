@@ -6,16 +6,25 @@ import '../theme/app_theme.dart';
 /// sutiles: da al cristal algo que refractar sin recargar el diseño.
 class AppBackground extends StatelessWidget {
   final Widget child;
-  const AppBackground({super.key, required this.child});
+  final bool showMotif;
+  const AppBackground({super.key, required this.child, this.showMotif = true});
 
   @override
   Widget build(BuildContext context) => Stack(fit: StackFit.expand, children: [
-        RepaintBoundary(child: CustomPaint(size: Size.infinite, painter: _BgPainter())),
+        RepaintBoundary(
+          child: CustomPaint(
+            size: Size.infinite,
+            painter: _BgPainter(showMotif: showMotif),
+          ),
+        ),
         child,
       ]);
 }
 
 class _BgPainter extends CustomPainter {
+  final bool showMotif;
+  const _BgPainter({required this.showMotif});
+
   @override
   void paint(Canvas canvas, Size size) {
     canvas.drawRect(Offset.zero & size, Paint()..color = AppColors.bg);
@@ -32,6 +41,8 @@ class _BgPainter extends CustomPainter {
 
     glow(Offset(size.width * 0.1, size.height * 0.1), size.width * 0.9, 0.16);
     glow(Offset(size.width * 0.95, size.height * 0.85), size.width * 0.9, 0.12);
+
+    if (!showMotif) return;
 
     const spacing = 72.0;
     const r = 24.0;
@@ -60,5 +71,5 @@ class _BgPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_BgPainter old) => false;
+  bool shouldRepaint(_BgPainter old) => old.showMotif != showMotif;
 }

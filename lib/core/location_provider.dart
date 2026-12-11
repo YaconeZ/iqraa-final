@@ -30,10 +30,16 @@ final geoProvider = FutureProvider<GeoPoint>((ref) async {
   if (perm == LocationPermission.denied || perm == LocationPermission.deniedForever) {
     throw Exception('location_denied');
   }
-  // Última posición conocida: instantánea y suficiente para horarios (precisión de ciudad).
-  // Solo si no hay ninguna se espera a una lectura nueva del GPS.
-  final p = await Geolocator.getLastKnownPosition() ??
-      await Geolocator.getCurrentPosition(
-          desiredAccuracy: LocationAccuracy.low);
+  // La última posición acelera la entrada, pero no debe quedar congelada durante
+  // días: se usa solo como respaldo mientras se solicita una lectura actual.
+  final cached = await Geolocator.getLastKnownPosition();
+  if (cached != null &&
+      DateTime.now().difference(cached.timestamp).abs() < const Duration(minutes: 20)) {
+    return GeoPoint(cached.latitude, cached.longitude);
+  }
+  final p = await Geolocator.getCurrentPosition(
+    desiredAccuracy: LocationAccuracy.medium,
+    timeLimit: const Duration(seconds: 12),
+  );
   return GeoPoint(p.latitude, p.longitude);
 });
