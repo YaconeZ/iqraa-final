@@ -1,3 +1,6 @@
+import com.android.build.api.dsl.ApplicationExtension
+import com.android.build.api.dsl.LibraryExtension
+
 allprojects {
     repositories {
         google()
@@ -22,11 +25,14 @@ subprojects {
     // dependencias Android actuales exigen API 34 o superior. El módulo app
     // ya usa 36; aplicamos el mismo nivel a los subproyectos para evitar que
     // geocoding_android y otros fallen durante checkAarMetadata.
-    afterEvaluate {
-        extensions.findByName("android")?.let { androidExtension ->
-            androidExtension.javaClass.methods
-                .firstOrNull { it.name == "setCompileSdk" && it.parameterCount == 1 }
-                ?.invoke(androidExtension, 36)
+    plugins.withId("com.android.application") {
+        extensions.configure<ApplicationExtension> {
+            compileSdk = 36
+        }
+    }
+    plugins.withId("com.android.library") {
+        extensions.configure<LibraryExtension> {
+            compileSdk = 36
         }
     }
 }
