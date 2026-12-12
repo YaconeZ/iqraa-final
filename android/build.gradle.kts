@@ -17,6 +17,18 @@ subprojects {
 }
 subprojects {
     project.evaluationDependsOn(":app")
+
+    // Algunos plugins Flutter declaran un compileSdk antiguo aunque sus
+    // dependencias Android actuales exigen API 34 o superior. El módulo app
+    // ya usa 36; aplicamos el mismo nivel a los subproyectos para evitar que
+    // geocoding_android y otros fallen durante checkAarMetadata.
+    afterEvaluate {
+        extensions.findByName("android")?.let { androidExtension ->
+            androidExtension.javaClass.methods
+                .firstOrNull { it.name == "setCompileSdk" && it.parameterCount == 1 }
+                ?.invoke(androidExtension, 36)
+        }
+    }
 }
 
 tasks.register<Delete>("clean") {
