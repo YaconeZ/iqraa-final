@@ -61,10 +61,12 @@ jobs:
         run: |
           PUB_CACHE_DIR="${PUB_CACHE:-$HOME/.pub-cache}"
           find "$PUB_CACHE_DIR/hosted/pub.dev" \
-            -path "*/geocoding_android-*/android/build.gradle" \
+            -path "*/geocoding_android-*/android/build.gradle*" \
             -print0 | xargs -0 -r sed -E -i \
             -e 's/compileSdkVersion[[:space:]]+[0-9]+/compileSdkVersion 36/g' \
-            -e 's/compileSdk[[:space:]]*=[[:space:]]*[0-9]+/compileSdk = 36/g'
+            -e 's/compileSdk[[:space:]]*=[[:space:]]*[0-9]+/compileSdk = 36/g' \
+            -e 's/compileSdk[[:space:]]*=[[:space:]]*flutter\.compileSdkVersion/compileSdk = 36/g' \
+            -e 's/compileSdkVersion[[:space:]]+flutter\.compileSdkVersion/compileSdkVersion 36/g'
 
 
       - name: Build ARM64 release APK
