@@ -102,7 +102,12 @@ class _FlowerScreenState extends ConsumerState<FlowerScreen> with TickerProvider
   Widget build(BuildContext context) {
     ref.listen<FlowerView>(flowerViewProvider, (_, next) => _retarget(next));
     final hs = HabitStrings.of(context);
-    final identity = ref.watch(flowerIdentityProvider).valueOrNull;
+    final identity = ref.watch(flowerIdentityProvider).valueOrNull ??
+        // La identidad persistente se genera en segundo plano. Nunca dejamos
+        // el lienzo vacío durante esa espera ni si el almacenamiento falla:
+        // al terminar el FutureProvider se sustituye automáticamente por la
+        // identidad propia del usuario.
+        const FlowerIdentity(colorIds: ['rosa'], kind: PetalGradient.solid);
     final stage = ref.watch(flowerViewProvider.select((v) => v.stage));
     final firstVisit = !ref.watch(flowerIntroSeenProvider);
     final pad = pagePadding(context, top: 6, bottom: 0);
