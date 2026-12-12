@@ -130,7 +130,13 @@ class AdhanScheduler {
     }
     try {
       if (await Geolocator.isLocationServiceEnabled()) {
-        final perm = await Geolocator.checkPermission(); // aquí NO se pide el permiso
+        var perm = await Geolocator.checkPermission();
+        // AdhanHost arranca antes de que necesariamente se haya construido una
+        // pantalla que use geoProvider. El scheduler debe pedir aquí el permiso;
+        // de lo contrario salía en silencio y dejaba cero alarmas programadas.
+        if (perm == LocationPermission.denied) {
+          perm = await Geolocator.requestPermission();
+        }
         if (perm == LocationPermission.always || perm == LocationPermission.whileInUse) {
           Position? pos;
           try {

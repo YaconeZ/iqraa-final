@@ -67,7 +67,12 @@ object AdhanPlugin {
                 "openBatterySettings" -> { openBatterySettings(c); result.success(null) }
                 "openNotificationSettings" -> { openNotificationSettings(c); result.success(null) }
                 "drainEvents" -> result.success(AdhanStore.drainEvents(c))
-                "preview" -> startPreview(c, call.argument<String>("source") ?: "", result)
+                "preview" -> startPreview(
+                    c,
+                    call.argument<String>("source") ?: "",
+                    call.argument<String>("stream") ?: "alarm",
+                    result,
+                )
                 "stopPreview" -> { releasePreview(c); result.success(null) }
                 else -> result.notImplemented()
             }
@@ -117,12 +122,12 @@ object AdhanPlugin {
 
     // ------------------------------------------------------------ demostración
 
-    private fun startPreview(c: Context, source: String, result: MethodChannel.Result) {
+    private fun startPreview(c: Context, source: String, stream: String, result: MethodChannel.Result) {
         releasePreview(c) // sin avisar a Flutter: ya sabe que va a sonar otra
 
         if (source.isEmpty()) { result.success(false); return }
         try {
-            val attrs = AudioUtil.attrs(AudioUtil.usage("media"))
+            val attrs = AudioUtil.attrs(AudioUtil.usage(stream))
             previewFocus = AudioUtil.requestFocus(c, attrs, previewListener)
             val mp = MediaPlayer()
             preview = mp

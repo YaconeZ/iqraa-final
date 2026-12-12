@@ -115,30 +115,35 @@ class _FlowerScreenState extends ConsumerState<FlowerScreen> with TickerProvider
     return Stack(
       fit: StackFit.expand,
       children: [
-        if (identity != null)
-          Semantics(
+        // El lienzo ocupa explícitamente toda la rama del PageView. No se deja que
+        // CustomPaint calcule un tamaño intrínseco: en algunas combinaciones de
+        // PageView/Stack eso producía una pantalla aparentemente vacía.
+        Positioned.fill(
+          child: Semantics(
             label: hs.stageLabel(stage.index),
             child: RepaintBoundary(
               child: AnimatedBuilder(
                 animation: Listenable.merge([_grow, _plant]),
                 builder: (_, __) {
                   final g = _g, v = _v;
-                  return CustomPaint(
-                    size: Size.infinite,
-                    painter: FlowerPainter(
-                      growth: g,
-                      vitality: v,
-                      wilt: wiltFactor(g, v),
-                      plant: _plant.value,
-                      identity: identity,
-                      time: _ambient,
-                      calm: _calm,
+                  return SizedBox.expand(
+                    child: CustomPaint(
+                      painter: FlowerPainter(
+                        growth: g,
+                        vitality: v,
+                        wilt: wiltFactor(g, v),
+                        plant: _plant.value,
+                        identity: identity,
+                        time: _ambient,
+                        calm: _calm,
+                      ),
                     ),
                   );
                 },
               ),
             ),
           ),
+        ),
         Positioned(
           top: pad.top,
           left: 16,
