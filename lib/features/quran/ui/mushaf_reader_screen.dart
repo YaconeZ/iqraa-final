@@ -1,8 +1,11 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:page_flip_view/page_flip_view.dart';
+import '../../../core/habits/habit_models.dart';
+import '../../../core/habits/habits_provider.dart';
 import '../../../core/settings_provider.dart';
 import '../../../core/widgets/glass_nav_bar.dart';
 import '../data/audio_controller.dart';
@@ -43,6 +46,7 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
   AyahRef? _selected;
   int? _savedPage;
   MushafData? _data;
+  Timer? _readTimer; // cuenta la página como leída tras unos segundos abierta
 
   @override
   void initState() {
@@ -57,10 +61,12 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
     _flipController = PageFlipController();
     _audio = ref.read(quranAudioProvider.notifier);
     if (widget.withAudio) _audio.activeAyah.addListener(_onActive);
+    _startReadTimer();
   }
 
   @override
   void dispose() {
+    _readTimer?.cancel();
     if (widget.withAudio) _audio.activeAyah.removeListener(_onActive);
     NativeNavGate.release();
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
@@ -137,6 +143,16 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
       if (!_auto) _follow = false; // el usuario pasó página: no se le arrastra de vuelta
     });
     ref.read(prefsProvider).setInt(lastPageKey(_riwaya), _page);
+    _startReadTimer();
+  }
+
+  /// Seguimiento de páginas leídas: el ÚNICO contador (almacén de hábitos). La flor lo lee de ahí.
+  void _startReadTimer() {
+    _readTimer?.cancel();
+    final page = _page;
+    _readTimer = Timer(Duration(seconds: kTrackingConfig.pageReadDwellSeconds), () {
+      if (mounted) ref.read(habitsProvider.notifier).markPageRead(_riwaya.id, page);
+    });
   }
 
   void _toggleChrome() => setState(() => _chrome = !_chrome);

@@ -1,0 +1,263 @@
+/// Motor de puntuación de la flor. Dart puro (sin Flutter): se prueba con `flutter test`.
+///
+/// Principios (ver README):
+/// - Es una herramienta de seguimiento PERSONAL; no mide la fe ni la aceptación de las obras.
+/// - Premia la constancia: el crecimiento y la vitalidad avanzan día a día con límites,
+///   así que un único día (bueno o malo) no cambia bruscamente el estado.
+/// - La lectura de un día está acotada (`pagesForFullReading`): leer 60 páginas de golpe
+///   no compensa semanas de abandono.
+/// - Una oración sin confirmar no cuenta como abandonada: simplemente no suma.
+/// - Siempre hay recuperación: nada es irreversible.
+library;
+
+import 'dart:math' as math;
+import '../../core/habits/habit_models.dart';
+
+/// Todos los pesos y umbrales en un único sitio.
+class FlowerConfig {
+  /// Valor de cada oración confirmada (1 = puntual, menos si fue tras la puntualidad).
+  final double weightOnTime;
+  final double weightLate;
+
+  /// Reparto del valor de un día entre oraciones y lectura (suman 1).
+  final double prayerShare;
+  final double readingShare;
+
+  /// Páginas/día que llenan la parte de lectura (más páginas no suman más ese día).
+  final double pagesForFullReading;
+
+  /// Días de constancia perfecta para pasar de semilla a flor completa.
+  final double daysToBloom;
+
+  /// Crecimiento que se pierde en un día de valor 0, y fracción de esa pérdida si no hubo
+  /// ningún registro (no responder ≠ abandonar).
+  final double dailyLoss;
+  final double idleLossFactor;
+
+  /// Vitalidad: media móvil exponencial de los valores diarios.
+  final double ewmaHalfLifeDays;
+  final double healthyLevel; // media a partir de la cual la vitalidad es máxima
+  final double maxVitalityDrop; // máxima bajada por día
+  final double maxVitalityRise; // máxima subida por día (recuperarse es más rápido que caer)
+  final double initialEwma;
+
+  /// Umbrales de crecimiento (0-100) de cada etapa.
+  final double sproutAt;
+  final double budAt;
+  final double openingAt;
+  final double bloomAt;
+
+  /// Por debajo de esta vitalidad (con la planta ya brotada) se muestra «marchitándose».
+  final double wiltBelowVitality;
+
+  const FlowerConfig({
+    this.weightOnTime = 1.0,
+    this.weightLate = 0.55,
+    this.prayerShare = 0.7,
+    this.readingShare = 0.3,
+    this.pagesForFullReading = 2.0,
+    this.daysToBloom = 28.0,
+    this.dailyLoss = 0.6,
+    this.idleLossFactor = 0.5,
+    this.ewmaHalfLifeDays = 5.0,
+    this.healthyLevel = 0.5,
+    this.maxVitalityDrop = 0.04,
+    this.maxVitalityRise = 0.10,
+    this.initialEwma = 0.6,
+    this.sproutAt = 6.0,
+    this.budAt = 22.0,
+    this.openingAt = 45.0,
+    this.bloomAt = 75.0,
+    this.wiltBelowVitality = 0.5,
+  });
+
+  double get alpha => 1 - math.pow(0.5, 1 / ewmaHalfLifeDays).toDouble();
+  double get gainPerPerfectDay => 100 / daysToBloom;
+}
+
+const FlowerConfig kFlowerConfig = FlowerConfig();
+
+enum FlowerStage { seed, sprout, bud, opening, bloom, wilting }
+
+double clamp01(double v) => v < 0 ? 0 : (v > 1 ? 1 : v);
+
+/// smoothstep; admite bordes en orden descendente (edge0 > edge1).
+double smoothstep(double edge0, double edge1, double x) {
+  final t = clamp01((x - edge0) / (edge1 - edge0));
+  return t * t * (3 - 2 * t);
+}
+
+/// Valor de un día entre 0 y 1.
+double dayScore(DayLog d, [FlowerConfig c = kFlowerConfig]) {
+  var p = 0.0;
+  for (final r in d.prayers.values) {
+    if (r.status == PrayerStatus.onTime) {
+      p += c.weightOnTime;
+    } else if (r.status == PrayerStatus.lateConfirmed) {
+      p += c.weightLate;
+    } // notYet y sin confirmar: no suman, pero tampoco restan
+  }
+  final prayer = clamp01(p / 5);
+  final reading = clamp01(d.pagesRead / c.pagesForFullReading);
+  return clamp01(c.prayerShare * prayer + c.readingShare * reading);
+}
+
+FlowerStage stageOf(double growth, double vitality, [FlowerConfig c = kFlowerConfig]) {
+  if (growth < c.sproutAt) return FlowerStage.seed;
+  if (vitality < c.wiltBelowVitality) return FlowerStage.wilting;
+  if (growth < c.budAt) return FlowerStage.sprout;
+  if (growth < c.openingAt) return FlowerStage.bud;
+  if (growth < c.bloomAt) return FlowerStage.opening;
+  return FlowerStage.bloom;
+}
+
+/// 0 = sana, 1 = muy marchita. Solo aplica cuando la planta ya brotó.
+double wiltFactor(double growth, double vitality, [FlowerConfig c = kFlowerConfig]) {
+  if (growth < c.sproutAt) return 0;
+  return smoothstep(c.wiltBelowVitality + 0.05, 0.15, vitality);
+}
+
+class FlowerState {
+  final double growth; // 0-100
+  final double vitality; // 0-1
+  final double ewma; // media móvil de valores diarios
+  final String startDay; // primer día contado
+  final String lastDay; // último día cerrado ya procesado
+  final List<Map<String, dynamic>> history; // cambios de etapa: {d, s, g}
+
+  const FlowerState({
+    required this.growth,
+    required this.vitality,
+    required this.ewma,
+    required this.startDay,
+    required this.lastDay,
+    this.history = const [],
+  });
+
+  /// Estado inicial: una semilla sana. Empieza a contar desde [first].
+  factory FlowerState.fresh(DateTime first, [FlowerConfig c = kFlowerConfig]) => FlowerState(
+        growth: 0,
+        vitality: 1,
+        ewma: c.initialEwma,
+        startDay: dateKey(first),
+        lastDay: dateKey(addDays(first, -1)),
+      );
+
+  FlowerState copyWith({
+    double? growth,
+    double? vitality,
+    double? ewma,
+    String? lastDay,
+    List<Map<String, dynamic>>? history,
+  }) =>
+      FlowerState(
+        growth: growth ?? this.growth,
+        vitality: vitality ?? this.vitality,
+        ewma: ewma ?? this.ewma,
+        startDay: startDay,
+        lastDay: lastDay ?? this.lastDay,
+        history: history ?? this.history,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'g': growth,
+        'v': vitality,
+        'e': ewma,
+        'start': startDay,
+        'last': lastDay,
+        'h': history,
+      };
+
+  factory FlowerState.fromJson(Map<String, dynamic> j) => FlowerState(
+        growth: (j['g'] as num).toDouble(),
+        vitality: (j['v'] as num).toDouble(),
+        ewma: (j['e'] as num).toDouble(),
+        startDay: j['start'] as String,
+        lastDay: j['last'] as String,
+        history: [for (final h in (j['h'] as List? ?? const [])) Map<String, dynamic>.from(h as Map)],
+      );
+}
+
+/// Cierra un día: aplica su valor al crecimiento y a la vitalidad.
+FlowerState applyDay(FlowerState s, DayLog d, {FlowerConfig c = kFlowerConfig}) {
+  final score = dayScore(d, c);
+  final loss = (1 - score) * c.dailyLoss * (d.hasActivity ? 1.0 : c.idleLossFactor);
+  // Una vez brotada, la planta nunca vuelve a ser semilla.
+  final floor = s.growth >= c.sproutAt ? c.sproutAt : 0.0;
+  final g = (s.growth + score * c.gainPerPerfectDay - loss).clamp(floor, 100.0).toDouble();
+  final e = s.ewma + c.alpha * (score - s.ewma);
+  final target = clamp01(e / c.healthyLevel);
+  final dv = (target - s.vitality).clamp(-c.maxVitalityDrop, c.maxVitalityRise).toDouble();
+  final v = clamp01(s.vitality + dv);
+
+  var history = s.history;
+  final before = stageOf(s.growth, s.vitality, c);
+  final after = stageOf(g, v, c);
+  if (before != after) {
+    history = [
+      ...history,
+      {'d': d.dateKey, 's': after.index, 'g': (g * 10).round() / 10},
+    ];
+    if (history.length > 120) history = history.sublist(history.length - 120);
+  }
+  return s.copyWith(growth: g, vitality: v, ewma: e, history: history);
+}
+
+/// Procesa todos los días cerrados (hasta ayer) que faltan. Devuelve la misma instancia
+/// si no había nada que procesar.
+FlowerState settle(
+  FlowerState s,
+  DateTime today,
+  DayLog Function(String day) load, {
+  FlowerConfig c = kFlowerConfig,
+}) {
+  final todayKey = dateKey(today);
+  final yesterdayKey = dateKey(addDays(today, -1));
+  if (yesterdayKey.compareTo(s.lastDay) <= 0) return s; // al día (o reloj retrasado)
+  var cur = s;
+  var day = addDays(parseDateKey(s.lastDay), 1);
+  final earliest = addDays(today, -400); // tope: tras un año sin abrir, el resultado ya saturó
+  if (day.isBefore(earliest)) day = earliest;
+  while (dateKey(day).compareTo(todayKey) < 0) {
+    cur = applyDay(cur, load(dateKey(day)), c: c);
+    day = addDays(day, 1);
+  }
+  return cur.copyWith(lastDay: yesterdayKey);
+}
+
+/// Lo que se dibuja ahora: el estado cerrado más lo que lleva hoy.
+/// Hoy solo puede SUMAR (un día a medias no penaliza): confirmar una oración se nota ya.
+class FlowerView {
+  final double growth;
+  final double vitality;
+  final FlowerStage stage;
+  final double wilt;
+  final double todayScore;
+  final List<Map<String, dynamic>> history;
+  const FlowerView({
+    required this.growth,
+    required this.vitality,
+    required this.stage,
+    required this.wilt,
+    required this.todayScore,
+    this.history = const [],
+  });
+}
+
+FlowerView viewOf(FlowerState settled, DayLog today, [FlowerConfig c = kFlowerConfig]) {
+  final score = dayScore(today, c);
+  final g = (settled.growth + score * c.gainPerPerfectDay).clamp(0.0, 100.0).toDouble();
+  final e = settled.ewma + c.alpha * math.max(0.0, score - settled.ewma);
+  final target = clamp01(e / c.healthyLevel);
+  final v = target > settled.vitality
+      ? clamp01(settled.vitality + math.min(c.maxVitalityRise, target - settled.vitality))
+      : settled.vitality;
+  return FlowerView(
+    growth: g,
+    vitality: v,
+    stage: stageOf(g, v, c),
+    wilt: wiltFactor(g, v, c),
+    todayScore: score,
+    history: settled.history,
+  );
+}

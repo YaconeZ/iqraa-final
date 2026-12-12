@@ -15,6 +15,9 @@ import '../../features/quran/ui/mushaf_reader_screen.dart';
 import '../../features/quran/ui/quran_audio_screen.dart';
 import '../../features/quran/ui/quran_player_screen.dart';
 import '../../features/settings/settings_screen.dart';
+import '../../features/adhan/adhan_settings_screen.dart';
+import '../../features/flower/flower_screen.dart';
+import '../habits/habit_strings.dart';
 import '../../features/onboarding/earth_onboarding_screen.dart';
 import '../settings_provider.dart';
 
@@ -40,6 +43,7 @@ GoRouter buildRouter(String initialLocation) => GoRouter(
           ),
     ),
     GoRoute(path: '/settings', builder: (_, __) => const SettingsScreen()),
+    GoRoute(path: '/settings/adhan', builder: (_, __) => const AdhanSettingsScreen()),
     // Los tres modos del Corán se abren a pantalla completa, fuera del shell.
     GoRoute(path: '/quran/player', builder: (_, __) => const QuranPlayerScreen()),
     GoRoute(
@@ -93,12 +97,18 @@ GoRouter buildRouter(String initialLocation) => GoRouter(
             GoRoute(path: '/qibla', builder: (_, __) => const QiblaScreen()),
           ],
         ),
+        // Sexta sección, al final para no alterar el orden ni los índices de las demás.
+        StatefulShellBranch(
+          routes: [
+            GoRoute(path: '/flower', builder: (_, __) => const FlowerScreen()),
+          ],
+        ),
       ],
     ),
   ],
 );
 
-/// Contenedor de las cinco secciones: un [PageView] que sigue al dedo y se ajusta con
+/// Contenedor de las seis secciones: un [PageView] que sigue al dedo y se ajusta con
 /// física real al soltar (se puede deslizar entre secciones desde cualquier punto).
 ///
 /// - Todas las secciones siguen vivas, como antes (no pierden desplazamiento ni estado).
@@ -267,6 +277,7 @@ class _Shell extends StatelessWidget {
               t.navHadith,
             ),
             GlassNavItem(Icons.explore_outlined, Icons.explore, t.navQibla),
+            GlassNavItem(Icons.local_florist_outlined, Icons.local_florist, HabitStrings.of(context).navFlower),
           ],
         ),
       ),

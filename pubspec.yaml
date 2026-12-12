@@ -27,6 +27,7 @@ dependencies:
   http: ^1.2.0
   path_provider: ^2.1.3
   permission_handler: ^11.3.1
+  geocoding: ^3.0.0 # ciudad y país a partir de las coordenadas, y búsqueda manual de ciudad
   page_flip_view: ^0.5.2
   audio_session: ^0.1.21
 
@@ -52,5 +53,6 @@ flutter:
     - assets/video/home_background.mp4
     - assets/quran/
     - assets/fonts/quran/
+    - assets/adhan/
   shaders:
     - shaders/liquid_glass.frag

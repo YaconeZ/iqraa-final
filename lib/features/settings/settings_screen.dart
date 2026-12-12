@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/app_info.dart';
+import '../../core/habits/habit_strings.dart';
 import '../../core/hijri_service.dart';
 import '../../core/settings_provider.dart';
 import '../../core/theme/app_theme.dart';
@@ -336,6 +337,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           ),
                   ),
                 ]),
+              ),
+            ]),
+
+            // ---- Adhan y notificaciones ----
+            _group(HabitStrings.of(context).settingsEntry, [
+              _Row(
+                icon: Icons.notifications_active_outlined,
+                title: HabitStrings.of(context).settingsEntry,
+                subtitle: HabitStrings.of(context).settingsEntrySub,
+                trailing: const Icon(Icons.chevron_right, color: AppColors.text2),
+                onTap: () => context.push('/settings/adhan'),
               ),
             ]),
 

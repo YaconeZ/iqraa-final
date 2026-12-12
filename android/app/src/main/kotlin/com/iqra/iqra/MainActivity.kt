@@ -46,6 +46,11 @@ class MainActivity : AudioServiceActivity() {
      */
     override fun getRenderMode(): RenderMode = RenderMode.texture
 
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        AdhanPlugin.unregister()
+        super.cleanUpFlutterEngine(flutterEngine)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.decorView.post { installLiquidGlassOverlay() }
@@ -53,6 +58,7 @@ class MainActivity : AudioServiceActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        AdhanPlugin.register(this, flutterEngine) // Adhan, alarmas y seguimiento de oraciones
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL)
             .setMethodCallHandler { call, result ->
                 when (call.method) {

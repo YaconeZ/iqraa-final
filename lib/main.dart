@@ -11,6 +11,7 @@ import 'core/theme/app_theme.dart';
 import 'core/widgets/glass_surface.dart';
 import 'features/quran/data/audio_controller.dart' show audioBackgroundReady;
 import 'l10n/app_localizations.dart';
+import 'features/adhan/adhan_scheduler.dart' show AdhanHost;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -82,7 +83,7 @@ class IslamicApp extends ConsumerWidget {
         final system = mq.textScaler.scale(100) / 100;
         return MediaQuery(
           data: mq.copyWith(textScaler: TextScaler.linear(system * textScale)),
-          child: child!,
+          child: AdhanHost(child: child!),
         );
       },
     );

@@ -97,3 +97,73 @@ Para cambiarlo, sustituye el PNG (transparente) manteniendo el nombre.
 - **Deslizamiento entre secciones**: `PageView` en `core/navigation/app_router.dart` (sigue al dedo, secciones vivas, solo la visible con tickers activos). En el calendario, deslizar sobre la cuadrícula cambia de mes; fuera de ella cambia de sección.
 - **Icono**: `tool/generate_app_icon.py` (fuente `tool/app_icon_source.png`) genera el icono clásico y el adaptativo. Pantalla de arranque oscura (sin destello blanco).
 - Arranque: audio de fondo, shader y preferencias se inicializan en paralelo.
+
+## v0.5 — Adhan, seguimiento de oraciones y flor (SIN COMPILAR NI PROBAR: ver «Estado de verificación»)
+
+### Arquitectura (módulos, sin duplicar datos)
+- **Almacén único de hábitos** — `lib/core/habits/` (`habit_models.dart`, `habits_provider.dart`). Un registro por día en
+  SharedPreferences (`habits.day.<aaaa-mm-dd>` + índice `habits.days`) con las oraciones declaradas y las páginas leídas.
+  Base para estadísticas diarias/semanales/mensuales (aún sin pantalla, a propósito).
+- **Páginas leídas del Mushaf**: el proyecto NO tenía contador (solo la última página y el marcador). Se creó UNO, en el
+  almacén de hábitos, enganchado a `mushaf_reader_screen.dart`: una página cuenta tras `pageReadDwellSeconds` (10 s) abierta,
+  sin repetirse en el día. La flor lee de ahí; no hay otro contador.
+- **Adhan** — `lib/features/adhan/` (Dart) + `android/.../Adhan*.kt` (nativo). Los horarios se calculan en el teléfono con
+  el paquete `adhan` (ya usado), método/escuela/ajustes/ubicación de `settingsProvider`: sin horarios fijos y sin Internet.
+  `AdhanScheduler.sync()` programa 14 días (alarmas absolutas, sin problemas de horario de verano) y se repite al abrir la app,
+  al volver a ella y al cambiar cualquier ajuste, el Muezzin o las descargas.
+- **Android nativo**: `AlarmManager.setExactAndAllowWhileIdle` → `AdhanAlarmReceiver` → `AdhanService` (primer plano,
+  `mediaPlayback`, gestiona interrupciones de audio) | +10 min notificación «¿has rezado?» con botones («Sí, he rezado» /
+  «Todavía no») que son `BroadcastReceiver` (no abren la app) → cola nativa → `drainEvents()` los pasa al almacén de hábitos.
+  `AdhanBootReceiver` reprograma tras reiniciar, cambio de hora/zona o al conceder alarmas exactas. IDs de alarma estables
+  (día+oración+tipo) y registro de disparos: sin duplicados.
+- **Flor** — `lib/features/flower/`: `flower_engine.dart` (puntuación, Dart puro), `flower_identity.dart` (identidad
+  cromática, Dart puro), `flower_painter.dart` (`CustomPainter` procedural), `flower_screen.dart`, `flower_provider.dart`.
+
+### Puntuación de la flor (`FlowerConfig`, un único sitio para pesos y umbrales)
+Valor del día = 0,7·oraciones (puntual 1,0 / posterior 0,55 / sin confirmar 0, «todavía no» 0, nada resta) + 0,3·lectura
+(tope: 2 págs/día). Crecimiento: +3,57 por día perfecto, −0,6·(1−valor) (la mitad si no hubo ningún registro; no responder
+≠ abandonar), nunca vuelve a semilla. Vitalidad: media móvil (vida media 5 días), baja ≤0,04/día y sube ≤0,10/día.
+Hoy solo suma. `tool/sim/flower_sim.py` reproduce el algoritmo; los casos comprobados allí: 40 días de 5 oraciones → flor
+plena; un día malo tras 20 buenos → vitalidad igual; 60 páginas tras 20 días inactivo → sigue semilla; 30 perfectos + 60
+inactivos → marchitándose (aprox. desde el día 18 de abandono); +15 días constantes → recuperada.
+
+### Identidad cromática de la flor
+Misma especie y geometría para todos; el tallo, las hojas, el centro y la tierra son constantes en `flower_painter.dart`
+(`kStemColor`, `kLeafBaseColor`…) y ningún parámetro de marchitamiento/vitalidad/identidad los toca. Solo cambian los pétalos:
+24 colores → sólido / degradado de 2 / de 3 (orden oscuro→claro o inverso), 6 repartos (centro→exterior, base→punta, a lo
+largo de la corola, borde, progresivo entre pétalos, alternado) y variaciones pequeñas y enteras (saturación ±4 %,
+luminosidad ±2 %, intensidad, fuerza del degradado, posición del color medio). **Filtro de armonía** (`isHarmonious`): ΔE
+mínima, tonos vecinos (≤55°), neutros (blanco, champán) y unas pocas parejas lejanas que existen en la naturaleza (violeta–
+amarillo…); descarta complementarios y arcoíris. Resultado: 24 sólidos + 126 parejas + 316 tríos de 276/2.024 posibles
+(`tool/sim/harmony.py`). El marchitamiento desatura como máximo un 60 % (la identidad nunca desaparece).
+Identidad = clave canónica `kind:colores:variaciones` → id `fi_<hash>`; se genera una vez y se guarda (`flower.identity`).
+
+### Estado de verificación (leer antes de fiarse)
+Este código se escribió SIN Flutter SDK ni acceso a red ni dispositivo: **no se ha compilado, ejecutado ni probado en
+Android**. Lo único comprobado: el algoritmo de la flor y el filtro de armonía (simulación en Python), balance de
+llaves, y que los imports resuelven. Las pruebas `test/habits_test.dart`, `flower_engine_test.dart` y
+`flower_identity_test.dart` están escritas pero NO se han ejecutado (el CI las ejecuta antes de compilar).
+Pendiente de probar en un móvil real: Adhan con la app cerrada, alarmas exactas por versión de Android, ahorro de batería,
+botones de la notificación, cambio de zona horaria, rendimiento y aspecto de la flor.
+
+### Pendiente / limitaciones conocidas
+- **Unicidad global y sincronización entre dispositivos: NO implementadas** (la app no tiene cuentas ni servidor). Hoy el
+  registro es local (`LocalIdentityRegistry`, `isGlobal == false`): solo evita repetir identidades en ese dispositivo. Para
+  cumplirlo hace falta un backend con clave única en `identity_key` y reserva atómica (interfaz `IdentityRegistry`), y
+  guardar identidad + estado + registros por cuenta.
+- **Audios de los muezzines: no hay ninguna fuente configurada** (no se pudo verificar autenticidad ni derechos de ninguna).
+  Ver `assets/adhan/README.txt` y `lib/features/adhan/muezzin_catalog.dart`. Sin audio, suena el aviso del sistema.
+- Sin imágenes de los muezzines (no hay fuente autorizada): se usan sus iniciales.
+- Los avisos se programan 14 días; si no se abre la app en más tiempo, Android se queda sin alarmas. Cambiar de región sin
+  abrir la app no actualiza los horarios hasta la siguiente apertura.
+- `SCHEDULE_EXACT_ALARM` es concedible por el usuario (Android 14+: concedido por defecto solo en instalaciones antiguas);
+  sin él las alarmas son aproximadas. Google Play restringe `USE_EXACT_ALARM`; no se usa.
+- «Detalles dorados»: en este proyecto `AppColors.gold` es en realidad azul claro (#BFDDF4); se respetó la identidad real.
+
+### Cómo probar
+1. `flutter pub get && flutter test`, luego instalar en un Android real (≥13 para ver el permiso de notificaciones).
+2. Ajustes › Adhan y notificaciones: conceder permisos; añadir un `assets/adhan/<id>.mp3` propio para tener audio.
+3. Para ver el Adhan sin esperar: cambiar la hora del móvil a 1 min antes de una oración (Ajustes › Fecha), cerrar la app
+   y esperar; +10 min debe llegar «¿has rezado?». Responder desde la notificación y abrir la app: la oración aparece en
+   la hoja «Mis oraciones de hoy» (botón ✓ en la página de la flor).
+4. Mushaf: abrir una página 10 s → la flor crece al volver a su página.
