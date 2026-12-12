@@ -144,6 +144,25 @@ class MuezzinStore extends StateNotifier<Map<String, MzState>> {
     }
   }
 
+  /// Usa un archivo de audio elegido por el usuario (su propia grabación) como Adhan de este
+  /// muezzin: se copia al almacenamiento de la app y suena sin Internet.
+  Future<bool> importFile(String id, String sourcePath) async {
+    try {
+      final src = File(sourcePath);
+      if (!await src.exists() || await src.length() < _minBytes) return false;
+      final dir = await _dir();
+      final file = File('${dir.path}/$id.mp3');
+      final part = File('${file.path}.part');
+      await src.copy(part.path);
+      if (await file.exists()) await file.delete();
+      await part.rename(file.path);
+      _set(id, MzState(status: MzStatus.ready, path: file.path, hasSource: true, bytes: await file.length()));
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<void> delete(String id) async {
     try {
       final dir = await _dir();

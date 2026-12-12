@@ -1,3 +1,4 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geocoding/geocoding.dart';
@@ -107,6 +108,25 @@ class _AdhanSettingsScreenState extends ConsumerState<AdhanSettingsScreen> {
     }
   }
 
+  Future<void> _pickAudio(Muezzin m) async {
+    final hs = HabitStrings.of(context);
+    try {
+      final r = await FilePicker.platform.pickFiles(type: FileType.audio, allowMultiple: false);
+      final path = r?.files.single.path;
+      if (path == null) return;
+      final ok = await ref.read(muezzinStoreProvider.notifier).importFile(m.id, path);
+      if (!ok && mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(hs.importError)));
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(hs.importError)));
+    }
+  }
+
+  Future<void> _runTest() async {
+    final hs = HabitStrings.of(context);
+    final ok = await ref.read(adhanSchedulerProvider).testAdhan();
+    if (ok && mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(hs.testStarted)));
+  }
+
   String? _sourceFor(String id) {
     final local = ref.read(muezzinStoreProvider.notifier).localPath(id);
     if (local != null) return 'file:$local';
@@ -167,6 +187,7 @@ class _AdhanSettingsScreenState extends ConsumerState<AdhanSettingsScreen> {
           padding: pagePadding(context, top: 8, bottom: 40),
           children: [
             if (!bridge.supported) _Note(hs.androidOnly),
+            if (bridge.supported && _sourceFor(prefs.muezzin) == null) _Note(hs.warnNoAudio),
 
             // ---- Ubicación ----
             _Section(hs.secLocation, [
@@ -222,10 +243,23 @@ class _AdhanSettingsScreenState extends ConsumerState<AdhanSettingsScreen> {
                   onSelect: () => pn.setMuezzin(m.id),
                   onPlay: () => _togglePreview(m, _sourceFor(m.id)),
                   canPlay: _sourceFor(m.id) != null,
+                  onImport: () => _pickAudio(m),
                   onDownload: () => ref.read(muezzinStoreProvider.notifier).download(m.id),
                   onDelete: () => ref.read(muezzinStoreProvider.notifier).delete(m.id),
                 ),
             ]),
+
+            // ---- Probar ----
+            if (bridge.supported)
+              _Section(hs.secTest, [
+                _Tile(
+                  icon: Icons.play_circle_outline,
+                  title: hs.testTitle,
+                  subtitle: hs.testSub,
+                  trailing: const Icon(Icons.chevron_right, color: AppColors.text2),
+                  onTap: _runTest,
+                ),
+              ]),
 
             // ---- Seguimiento ----
             _Section(hs.secFollow, [
@@ -331,7 +365,7 @@ class _MuezzinCard extends StatelessWidget {
   final Muezzin muezzin;
   final MzState state;
   final bool selected, playing, canPlay;
-  final VoidCallback onSelect, onPlay, onDownload, onDelete;
+  final VoidCallback onSelect, onPlay, onDownload, onDelete, onImport;
   const _MuezzinCard({
     required this.muezzin,
     required this.state,
@@ -342,6 +376,7 @@ class _MuezzinCard extends StatelessWidget {
     required this.onPlay,
     required this.onDownload,
     required this.onDelete,
+    required this.onImport,
   });
 
   @override
@@ -399,6 +434,12 @@ class _MuezzinCard extends StatelessWidget {
                   side: const BorderSide(color: AppColors.divider),
                 )
               : OutlinedButton(onPressed: onSelect, child: Text(hs.select)),
+          if (state.status != MzStatus.downloading)
+            TextButton.icon(
+              onPressed: onImport,
+              icon: const Icon(Icons.folder_open_outlined, size: 18),
+              label: Text(state.status == MzStatus.ready ? hs.replaceAudio : hs.importAudio),
+            ),
           if (state.status == MzStatus.ready)
             TextButton.icon(onPressed: onDelete, icon: const Icon(Icons.delete_outline, size: 18), label: Text(hs.delete))
           else if (state.status != MzStatus.downloading && state.hasSource)

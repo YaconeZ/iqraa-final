@@ -32,6 +32,9 @@ class AdhanBridge {
 
   Future<void> cancelAll() => _call<void>('cancelAll');
 
+  /// Programa alarmas de PRUEBA (no tocan las reales).
+  Future<void> scheduleTest(List<Map<String, Object?>> alarms) => _call<void>('scheduleTest', {'alarms': alarms});
+
   /// Cancela una alarma concreta y su notificación (p. ej. el seguimiento ya respondido en la app).
   Future<void> cancel(int id) => _call<void>('cancel', {'id': id});
 

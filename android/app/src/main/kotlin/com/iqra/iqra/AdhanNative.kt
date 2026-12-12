@@ -100,7 +100,26 @@ object AdhanStore {
         }
     }
 
-    fun find(c: Context, id: Int): AdhanAlarm? = alarms(c).firstOrNull { it.id == id }
+    /** Alarmas de prueba («Probar el Adhan ahora»): aparte de las reales, no se reprograman ni se borran con ellas. */
+    @Synchronized
+    fun saveTests(c: Context, list: List<AdhanAlarm>) {
+        val arr = JSONArray()
+        list.forEach { arr.put(it.toJson()) }
+        prefs(c).edit().putString("tests", arr.toString()).commit()
+    }
+
+    private fun tests(c: Context): List<AdhanAlarm> {
+        val raw = prefs(c).getString("tests", null) ?: return emptyList()
+        return try {
+            val arr = JSONArray(raw)
+            (0 until arr.length()).map { AdhanAlarm.fromJson(arr.getJSONObject(it)) }
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
+    fun find(c: Context, id: Int): AdhanAlarm? =
+        alarms(c).firstOrNull { it.id == id } ?: tests(c).firstOrNull { it.id == id }
 
     /** true la primera vez que se marca [key]; false si ya se había marcado (evita duplicados). */
     @Synchronized
@@ -155,7 +174,7 @@ object AdhanScheduler {
 
     fun canExact(c: Context): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || am(c).canScheduleExactAlarms()
 
-    private fun setOne(c: Context, a: AdhanAlarm): Boolean {
+    fun setOne(c: Context, a: AdhanAlarm): Boolean {
         val pi = PendingIntent.getBroadcast(c, a.id, intentFor(c, a.id), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         return try {
             if (canExact(c)) am(c).setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, a.at, pi)

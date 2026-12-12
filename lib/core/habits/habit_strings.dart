@@ -104,8 +104,25 @@ class HabitStrings {
       'Sin descargar: necesita conexión a Internet para sonar.',
       'غير منزَّل: يحتاج إلى اتصال بالإنترنت ليُسمَع.');
   String get noSource => _t(
-      'Todavía no hay una grabación configurada para este muezzin. Hasta entonces se avisará con el sonido de notificación del teléfono.',
-      'لم تُضبط تسجيلة لهذا المؤذّن بعد. وإلى ذلك الحين سيُنبَّه بصوت الإشعار الافتراضي للهاتف.');
+      'Sin audio todavía: elige un archivo de audio (tu propia grabación de este muezzin) y sonará sin Internet.',
+      'لا يوجد صوت بعد: اختر ملفًا صوتيًا (تسجيلك الخاص لهذا المؤذّن) وسيُسمَع دون إنترنت.');
+  String get importAudio => _t('Elegir archivo de audio', 'اختيار ملف صوتي');
+  String get replaceAudio => _t('Cambiar archivo', 'تغيير الملف');
+  String get importError => _t('No se pudo usar ese archivo (¿es un audio válido?).', 'تعذّر استخدام هذا الملف (هل هو ملف صوتي صالح؟).');
+  String get warnNoAudio => _t(
+      'El muezzin elegido no tiene audio: a la hora de la oración solo se mostrará el aviso del sistema. Elige un archivo de audio abajo.',
+      'المؤذّن المختار ليس لديه صوت: عند وقت الصلاة سيظهر تنبيه النظام فقط. اختر ملفًا صوتيًا في الأسفل.');
+  String get secTest => _t('Probar', 'تجربة');
+  String get testTitle => _t('Probar el Adhan ahora', 'جرّب الأذان الآن');
+  String get testSub => _t(
+      'Suena en 10 segundos (aunque cierres la app) y a los 25 s llega «¿has rezado?». La prueba no se registra.',
+      'يُسمَع بعد 10 ثوانٍ (حتى لو أغلقت التطبيق) وبعد 25 ثانية يصل «هل صليت؟». لا تُسجَّل التجربة.');
+  String get testStarted => _t('Programado: sonará en 10 segundos. Puedes bloquear el móvil.', 'تمت الجدولة: سيُسمَع بعد 10 ثوانٍ. يمكنك قفل الهاتف.');
+  String get previewTitle => _t('Vista previa de etapas', 'معاينة المراحل');
+  String get previewNote => _t('Solo para ver cómo se ve. No se guarda ni cambia tu flor.', 'للمعاينة فقط. لا يُحفظ ولا يغيّر زهرتك.');
+  String get previewGrowth => _t('Crecimiento', 'النمو');
+  String get previewVitality => _t('Vitalidad', 'الحيوية');
+  String get previewReset => _t('Volver a mi flor', 'العودة إلى زهرتي');
   String get downloadError => _t('No se pudo descargar. Revisa la conexión.', 'تعذّر التنزيل. تحقق من الاتصال.');
   String get playError => _t('No se pudo reproducir la demostración.', 'تعذّر تشغيل المقطع التجريبي.');
   String get secFollow => _t('Seguimiento', 'المتابعة');

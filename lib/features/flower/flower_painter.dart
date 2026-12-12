@@ -9,10 +9,10 @@ import 'flower_identity.dart';
 // Ningún parámetro del painter (marchitamiento, vitalidad, identidad) las modifica: el tallo,
 // las hojas, la tierra y el centro de la flor nunca cambian de color. Solo cambian los pétalos.
 // ---------------------------------------------------------------------------------------
-const Color kStemColor = Color(0xFF3E7A4C);
-const Color kStemHighlight = Color(0xFF6FA97F);
-const Color kLeafBaseColor = Color(0xFF2F7448);
-const Color kLeafTipColor = Color(0xFF5FA277);
+const Color kStemColor = Color(0xFF4C9A5E);
+const Color kStemHighlight = Color(0xFF86C497);
+const Color kLeafBaseColor = Color(0xFF3A8A55);
+const Color kLeafTipColor = Color(0xFF7CC293);
 const Color kLeafVeinColor = Color(0xFF1F5033);
 const Color kSepalColor = Color(0xFF3A7048);
 const Color kFlowerCenterColor = Color(0xFFE9C46A);
@@ -89,7 +89,8 @@ class FlowerPainter extends CustomPainter {
     final g = clamp01(growth / 100);
 
     final sproutP = smoothstep(0.04, 0.30, g);
-    final budP = smoothstep(0.18, 0.45, g);
+    // Desde la primera etapa ya asoma un pequeño capullo con el color propio de la flor.
+    final budP = math.max(smoothstep(0.18, 0.45, g), 0.14 * Curves.easeOutCubic.transform(clamp01(plant)));
     final openP = smoothstep(0.42, 0.80, g);
     final fullP = smoothstep(0.72, 1.0, g);
     final w01 = clamp01(wilt);
@@ -243,9 +244,9 @@ class FlowerPainter extends CustomPainter {
     required double emerge,
   }) {
     final w = size.width, h = size.height;
-    final stemMax = math.min(h * 0.40, w * 0.95);
+    final stemMax = math.min(h * 0.46, w * 1.05);
     // Etapa inicial: plántula pequeña pero ya visible (nunca una "imagen" distinta).
-    final grow = math.max(sproutP, 0.06);
+    final grow = 0.20 + 0.80 * sproutP;
     final stemH = stemMax * (0.04 + 0.96 * Curves.easeOut.transform(grow)) * emerge;
     final sway = (math.sin(phase * 3) * 0.6 + math.sin(phase * 5 + 1) * 0.4) * 0.035;
 
@@ -277,8 +278,8 @@ class FlowerPainter extends CustomPainter {
 
     // Hojas: (posición en el tallo, lado, aparece en, tamaño). El primer par es la plántula.
     const leafSpecs = <(double, double, double, double)>[
-      (0.16, -1.0, -0.6, 0.11),
-      (0.16, 1.0, -0.6, 0.11),
+      (0.16, -1.0, -0.6, 0.14),
+      (0.16, 1.0, -0.6, 0.14),
       (0.30, -1.0, 0.10, 0.16),
       (0.42, 1.0, 0.30, 0.18),
       (0.56, -1.0, 0.52, 0.15),

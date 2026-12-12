@@ -29,6 +29,8 @@ class _FlowerScreenState extends ConsumerState<FlowerScreen> with TickerProvider
   double _fromG = 0, _fromV = 1, _toG = 0, _toV = 1;
   bool _showIntro = false;
   bool _calm = false;
+  // Vista previa de etapas (no se guarda): sustituye a los valores reales mientras la hoja está abierta.
+  final ValueNotifier<(double, double)?> _override = ValueNotifier<(double, double)?>(null);
 
   @override
   void initState() {
@@ -75,12 +77,69 @@ class _FlowerScreenState extends ConsumerState<FlowerScreen> with TickerProvider
     _ambient.dispose();
     _grow.dispose();
     _plant.dispose();
+    _override.dispose();
     super.dispose();
   }
 
   double get _k => Curves.easeInOutCubic.transform(_grow.value);
   double get _g => _fromG + (_toG - _fromG) * _k;
   double get _v => _fromV + (_toV - _fromV) * _k;
+
+  /// Mantener pulsado el icono (i): sliders para ver cómo luce cada etapa y el marchitamiento.
+  void _openPreview() {
+    final hs = HabitStrings.of(context);
+    var g = _g, v = _v;
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      barrierColor: Colors.transparent, // la flor sigue visible mientras se mueven los sliders
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) => Container(
+          margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+          padding: const EdgeInsets.fromLTRB(18, 14, 18, 8),
+          decoration: BoxDecoration(
+            color: const Color(0xF2080C12),
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: AppColors.divider),
+          ),
+          child: SafeArea(
+            top: false,
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(hs.previewTitle, style: const TextStyle(color: AppColors.goldLight, fontWeight: FontWeight.w600)),
+              Text(hs.previewNote, style: const TextStyle(color: AppColors.text2, fontSize: 12)),
+              const SizedBox(height: 6),
+              Text(hs.previewGrowth, style: const TextStyle(color: AppColors.text, fontSize: 13)),
+              Slider(
+                value: g,
+                min: 0,
+                max: 100,
+                activeColor: AppColors.gold,
+                onChanged: (x) {
+                  setS(() => g = x);
+                  _override.value = (g, v);
+                },
+              ),
+              Text(hs.previewVitality, style: const TextStyle(color: AppColors.text, fontSize: 13)),
+              Slider(
+                value: v,
+                min: 0,
+                max: 1,
+                activeColor: AppColors.gold,
+                onChanged: (x) {
+                  setS(() => v = x);
+                  _override.value = (g, v);
+                },
+              ),
+              Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: TextButton(onPressed: () => Navigator.pop(ctx), child: Text(hs.previewReset)),
+              ),
+            ]),
+          ),
+        ),
+      ),
+    ).whenComplete(() => _override.value = null);
+  }
 
   void _retarget(FlowerView next) {
     if ((next.growth - _toG).abs() < 0.01 && (next.vitality - _toV).abs() < 0.001) return;
@@ -102,11 +161,10 @@ class _FlowerScreenState extends ConsumerState<FlowerScreen> with TickerProvider
   Widget build(BuildContext context) {
     ref.listen<FlowerView>(flowerViewProvider, (_, next) => _retarget(next));
     final hs = HabitStrings.of(context);
-    final identity = ref.watch(flowerIdentityProvider).valueOrNull ??
-        // La identidad persistente se genera en segundo plano. Nunca dejamos
-        // el lienzo vacío durante esa espera ni si el almacenamiento falla:
-        // al terminar el FutureProvider se sustituye automáticamente por la
-        // identidad propia del usuario.
+    final idAsync = ref.watch(flowerIdentityProvider);
+    if (idAsync.hasError) debugPrint('Flor: error al crear la identidad: ${idAsync.error}');
+    // Si la identidad no pudiera crearse, nunca se deja la página en blanco.
+    final identity = idAsync.valueOrNull ??
         const FlowerIdentity(colorIds: ['rosa'], kind: PetalGradient.solid);
     final stage = ref.watch(flowerViewProvider.select((v) => v.stage));
     final firstVisit = !ref.watch(flowerIntroSeenProvider);
@@ -115,17 +173,16 @@ class _FlowerScreenState extends ConsumerState<FlowerScreen> with TickerProvider
     return Stack(
       fit: StackFit.expand,
       children: [
-        // El lienzo ocupa explícitamente toda la rama del PageView. No se deja que
-        // CustomPaint calcule un tamaño intrínseco: en algunas combinaciones de
-        // PageView/Stack eso producía una pantalla aparentemente vacía.
+        // Tamaño explícito: evita que CustomPaint quede sin lienzo dentro del PageView.
         Positioned.fill(
           child: Semantics(
             label: hs.stageLabel(stage.index),
             child: RepaintBoundary(
               child: AnimatedBuilder(
-                animation: Listenable.merge([_grow, _plant]),
+                animation: Listenable.merge([_grow, _plant, _override]),
                 builder: (_, __) {
-                  final g = _g, v = _v;
+                  final o = _override.value;
+                  final g = o?.$1 ?? _g, v = o?.$2 ?? _v;
                   return SizedBox.expand(
                     child: CustomPaint(
                       painter: FlowerPainter(
@@ -151,7 +208,12 @@ class _FlowerScreenState extends ConsumerState<FlowerScreen> with TickerProvider
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              _RoundButton(icon: Icons.info_outline, tooltip: hs.introTip, onTap: () => setState(() => _showIntro = true)),
+              _RoundButton(
+                icon: Icons.info_outline,
+                tooltip: hs.introTip,
+                onTap: () => setState(() => _showIntro = true),
+                onLongPress: _openPreview, // oculto: vista previa de las etapas
+              ),
               _RoundButton(icon: Icons.checklist_rounded, tooltip: hs.todayTip, onTap: () => showPrayerLogSheet(context)),
             ],
           ),
@@ -177,7 +239,8 @@ class _RoundButton extends StatelessWidget {
   final IconData icon;
   final String tooltip;
   final VoidCallback onTap;
-  const _RoundButton({required this.icon, required this.tooltip, required this.onTap});
+  final VoidCallback? onLongPress;
+  const _RoundButton({required this.icon, required this.tooltip, required this.onTap, this.onLongPress});
 
   @override
   Widget build(BuildContext context) => Tooltip(
@@ -188,6 +251,7 @@ class _RoundButton extends StatelessWidget {
           child: InkWell(
             customBorder: const CircleBorder(),
             onTap: onTap,
+            onLongPress: onLongPress,
             child: Padding(padding: const EdgeInsets.all(9), child: Icon(icon, size: 20, color: AppColors.gold)),
           ),
         ),

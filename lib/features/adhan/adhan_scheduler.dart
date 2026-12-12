@@ -131,9 +131,8 @@ class AdhanScheduler {
     try {
       if (await Geolocator.isLocationServiceEnabled()) {
         var perm = await Geolocator.checkPermission();
-        // AdhanHost arranca antes de que necesariamente se haya construido una
-        // pantalla que use geoProvider. El scheduler debe pedir aquí el permiso;
-        // de lo contrario salía en silencio y dejaba cero alarmas programadas.
+        // AdhanHost puede arrancar antes de que se construya una pantalla que
+        // use geoProvider; pedimos aquí el permiso para no dejar cero alarmas.
         if (perm == LocationPermission.denied) {
           perm = await Geolocator.requestPermission();
         }
@@ -202,6 +201,46 @@ class AdhanScheduler {
     return n;
   }
 
+  /// Prueba de extremo a extremo (alarma → servicio de audio → notificación con botones):
+  /// el Adhan suena en 10 s y a los 25 s llega «¿has rezado?». No se registra nada.
+  Future<bool> testAdhan() async {
+    final bridge = _ref.read(adhanBridgeProvider);
+    if (!bridge.supported) return false;
+    final s = _ref.read(settingsProvider);
+    final prefs = _ref.read(adhanPrefsProvider);
+    final store = _ref.read(muezzinStoreProvider);
+    final hs = HabitStrings.forLanguage(languageOf(s));
+    final now = DateTime.now();
+    final id = prefs.muezzin;
+    final local = store[id]?.status == MzStatus.ready ? store[id]!.path : null;
+    final url = kMuezzinUrls[id] ?? '';
+    final source = local != null ? 'file:$local' : (url.isNotEmpty ? 'url:$url' : '');
+    Map<String, Object?> alarm(int alarmId, String kind, DateTime at, String title, String text) => {
+          'id': alarmId,
+          'at': at.millisecondsSinceEpoch,
+          'kind': kind,
+          'prayer': -1, // marca de prueba
+          'day': dateKey(now),
+          'scheduledAt': now.millisecondsSinceEpoch,
+          'sub': hs.prayerName(0),
+          'title': title,
+          'text': text,
+          'source': kind == 'adhan' ? source : '',
+          'stream': prefs.stream,
+          'yes': hs.actionYes,
+          'notYet': hs.actionNotYet,
+          'stop': hs.adhanStop,
+          'channelAdhan': hs.channelAdhan,
+          'channelFollow': hs.channelFollow,
+          'channelTime': hs.channelPrayerTime,
+        };
+    await bridge.scheduleTest([
+      alarm(900001, 'adhan', now.add(const Duration(seconds: 10)), hs.adhanTitle(hs.prayerName(0)), hs.adhanText),
+      alarm(900002, 'check', now.add(const Duration(seconds: 25)), hs.followTitle, hs.followBody),
+    ]);
+    return true;
+  }
+
   /// Si el usuario responde desde la app, ya no hace falta preguntarle desde la notificación.
   Future<void> cancelFollowUp(String day, int prayer) =>
       _ref.read(adhanBridgeProvider).cancel(alarmIdFor(parseDateKey(day), prayer, check: true));
@@ -211,6 +250,7 @@ class AdhanScheduler {
     final events = await _ref.read(adhanBridgeProvider).drainEvents();
     final habits = _ref.read(habitsProvider.notifier);
     for (final e in events) {
+      if (((e['prayer'] as num?)?.toInt() ?? -1) < 0) continue; // respuestas a la prueba: no se registran
       try {
         await habits.answerPrayer(
           day: e['day'] as String,

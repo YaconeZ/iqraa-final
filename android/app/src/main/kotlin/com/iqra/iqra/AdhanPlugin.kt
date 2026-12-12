@@ -54,6 +54,13 @@ object AdhanPlugin {
                     val raw = call.argument<List<Map<String, Any?>>>("alarms") ?: emptyList()
                     result.success(AdhanScheduler.schedule(c, raw.map { AdhanAlarm.fromMap(it) }))
                 }
+                "scheduleTest" -> {
+                    val raw = call.argument<List<Map<String, Any?>>>("alarms") ?: emptyList()
+                    val list = raw.map { AdhanAlarm.fromMap(it) }
+                    AdhanStore.saveTests(c, list)
+                    list.forEach { AdhanScheduler.setOne(c, it) }
+                    result.success(null)
+                }
                 "cancelAll" -> { AdhanScheduler.cancelAll(c); result.success(null) }
                 "cancel" -> { AdhanScheduler.cancel(c, call.argument<Int>("id") ?: 0); result.success(null) }
                 "status" -> result.success(
