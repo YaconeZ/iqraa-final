@@ -18,6 +18,13 @@ Map<Prayer, DateTime> prayerTimesFor(GeoPoint p, DateTime day, AppSettings s) {
   return {for (final pr in prayerOrder) pr: pt.timeForPrayer(pr)!.toLocal()};
 }
 
+/// Amanecer y atardecer del día en la ubicación (para el cielo de la flor).
+({DateTime sunrise, DateTime sunset}) sunTimesFor(GeoPoint p, DateTime day, AppSettings s) {
+  final params = s.method.getParameters();
+  final pt = PrayerTimes(Coordinates(p.lat, p.lng), DateComponents.from(day), params);
+  return (sunrise: pt.timeForPrayer(Prayer.sunrise)!.toLocal(), sunset: pt.timeForPrayer(Prayer.maghrib)!.toLocal());
+}
+
 class DaySchedule {
   final DateTime day;
   final Map<Prayer, DateTime> today, tomorrow, yesterday;

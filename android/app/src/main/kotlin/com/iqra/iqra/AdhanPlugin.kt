@@ -23,6 +23,9 @@ object AdhanPlugin {
     private var channel: MethodChannel? = null
     private val main = Handler(Looper.getMainLooper())
 
+    /** Trabajo pesado (JSON + ~140 alarmas) fuera del hilo de la interfaz: la app no se atasca al programar. */
+    private val worker = java.util.concurrent.Executors.newSingleThreadExecutor()
+
     private var preview: MediaPlayer? = null
     private var previewFocus: AudioFocusRequest? = null
     private val previewListener = AudioManager.OnAudioFocusChangeListener { change ->
@@ -52,7 +55,14 @@ object AdhanPlugin {
             when (call.method) {
                 "schedule" -> {
                     val raw = call.argument<List<Map<String, Any?>>>("alarms") ?: emptyList()
-                    result.success(AdhanScheduler.schedule(c, raw.map { AdhanAlarm.fromMap(it) }))
+                    worker.execute {
+                        try {
+                            val n = AdhanScheduler.schedule(c, raw.map { AdhanAlarm.fromMap(it) })
+                            main.post { result.success(n) }
+                        } catch (e: Exception) {
+                            main.post { result.error("adhan", e.message, null) }
+                        }
+                    }
                 }
                 "scheduleTest" -> {
                     val raw = call.argument<List<Map<String, Any?>>>("alarms") ?: emptyList()
@@ -68,18 +78,17 @@ object AdhanPlugin {
                         "exact" to AdhanScheduler.canExact(c),
                         "notifications" to notificationsEnabled(c),
                         "battery" to batteryUnrestricted(c),
+                        "fullScreen" to fullScreenAllowed(c),
+                        "overlay" to overlayAllowed(c),
                     ),
                 )
                 "openExactAlarmSettings" -> { openExactAlarmSettings(c); result.success(null) }
+                "openOverlaySettings" -> { openOverlaySettings(c); result.success(null) }
+                "openFullScreenSettings" -> { openFullScreenSettings(c); result.success(null) }
                 "openBatterySettings" -> { openBatterySettings(c); result.success(null) }
                 "openNotificationSettings" -> { openNotificationSettings(c); result.success(null) }
                 "drainEvents" -> result.success(AdhanStore.drainEvents(c))
-                "preview" -> startPreview(
-                    c,
-                    call.argument<String>("source") ?: "",
-                    call.argument<String>("stream") ?: "alarm",
-                    result,
-                )
+                "preview" -> startPreview(c, call.argument<String>("source") ?: "", result)
                 "stopPreview" -> { releasePreview(c); result.success(null) }
                 else -> result.notImplemented()
             }
@@ -91,6 +100,28 @@ object AdhanPlugin {
     private fun notificationsEnabled(c: Context): Boolean {
         val nm = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) nm.areNotificationsEnabled() else true
+    }
+
+    /** «Mostrar sobre otras apps»: permite la pantalla completa aunque el teléfono esté en uso. */
+    private fun overlayAllowed(c: Context): Boolean = Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(c)
+
+    private fun openOverlaySettings(c: Context) {
+        if (Build.VERSION.SDK_INT >= 23) {
+            launch(c, Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${c.packageName}")))
+        }
+    }
+
+    /** Android 14+: la pantalla sobre el bloqueo es un permiso especial que el usuario puede quitar. */
+    private fun fullScreenAllowed(c: Context): Boolean {
+        if (Build.VERSION.SDK_INT < 34) return true
+        val nm = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        return nm.canUseFullScreenIntent()
+    }
+
+    private fun openFullScreenSettings(c: Context) {
+        if (Build.VERSION.SDK_INT >= 34) {
+            launch(c, Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:${c.packageName}")))
+        }
     }
 
     private fun batteryUnrestricted(c: Context): Boolean {
@@ -115,8 +146,15 @@ object AdhanPlugin {
     }
 
     private fun openBatterySettings(c: Context) {
-        // Pantalla de optimización de batería (no requiere permiso especial de Play).
-        launch(c, Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+        // Diálogo directo «permitir sin restricciones»; si el sistema no lo admite, la lista de ajustes.
+        try {
+            c.startActivity(
+                Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${c.packageName}"))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        } catch (e: Exception) {
+            launch(c, Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+        }
     }
 
     private fun openNotificationSettings(c: Context) {
@@ -129,12 +167,12 @@ object AdhanPlugin {
 
     // ------------------------------------------------------------ demostración
 
-    private fun startPreview(c: Context, source: String, stream: String, result: MethodChannel.Result) {
+    private fun startPreview(c: Context, source: String, result: MethodChannel.Result) {
         releasePreview(c) // sin avisar a Flutter: ya sabe que va a sonar otra
 
         if (source.isEmpty()) { result.success(false); return }
         try {
-            val attrs = AudioUtil.attrs(AudioUtil.usage(stream))
+            val attrs = AudioUtil.attrs(AudioUtil.usage("media"))
             previewFocus = AudioUtil.requestFocus(c, attrs, previewListener)
             val mp = MediaPlayer()
             preview = mp

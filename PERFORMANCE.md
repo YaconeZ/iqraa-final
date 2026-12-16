@@ -42,3 +42,39 @@ Cómo comparar: instalar la v0.4.0 y la v0.4.1 en el mismo móvil y repetir los 
   detección automática por rendimiento.
 - Las texturas originales 8K no se incluyen; si se quieren dispositivos de gama alta con 8K, cargar
   la variante según memoria disponible.
+
+---
+
+# v0.9 — segunda pasada de rendimiento (sin medir en dispositivo)
+
+> Igual que la v0.4.1, esto sale de **leer el código**: aquí no hay Flutter ni móvil, así que no hay cifras
+> de fotogramas ni de RAM. Cada cambio tiene un motivo concreto, pero hay que comprobarlo con DevTools
+> (Performance + Memory) en un móvil real, mejor en modo *profile*.
+
+## Qué se cambió y por qué
+
+| Zona | Problema (por lectura de código) | Cambio |
+|---|---|---|
+| Flor · repintado | La escena ambiental se repintaba a 60 fps | `AnimationController` a 60 pero solo repinta 1 de cada 2 fotogramas (≈30 fps): ~mitad de CPU/GPU en esa pantalla |
+| Flor · trabajo estático | Tierra (~400 trazos), colinas, luna y sombra se reconstruían en cada fotograma; la sombra usaba `MaskFilter.blur` | Tierra en `ui.Picture` en caché (se recalcula solo al cambiar el tamaño o mientras cae la semilla); colinas y luna en caché; sombra con 3 óvalos translúcidos (sin desenfoque); hierba 70→44 briznas |
+| Flor · temporizador | Un `Timer` de 30 s despertaba la app aunque la página estuviera oculta | Solo hace `setState` si la página está a la vista (`TickerMode`) |
+| Adhan · hilo de la interfaz | Programar ~140 alarmas (JSON + AlarmManager) se hacía en el hilo principal de Android | Se hace en un hilo de trabajo y se responde al terminar |
+| Adhan · batería | Cada vez que se volvía a la app se consultaba el GPS (hasta 8 s) y se recalculaba todo | Si se sincronizó hace <15 min no se hace nada; la ubicación usa primero la última conocida (<2 h) y solo enciende el GPS si no hay; la sincronización de arranque espera 3 s para no competir con el primer fotograma. Los cambios de ajustes siguen forzando la reprogramación y no se pierden si ya hay una en curso |
+| Vídeo de Inicio | El decodificador de vídeo seguía en memoria aunque se estuviera en otra pestaña o en segundo plano (solo se pausaba) | Se crea solo cuando Inicio está a la vista y se **libera a los 45 s** de estar fuera (en segundo plano o en otra sección); al volver se recrea (mientras, se ve el fondo base) |
+| Secciones (PageView) | Al deslizar por primera vez a una sección vecina, su página se construía *durante* la animación | Tras 1,5 s del arranque las vecinas se construyen en reposo (`allowImplicitScrolling`). El arranque sigue construyendo solo la visible |
+| Planeta | La v0.8 había quitado el cierre del servidor local (deshacía una mejora de la v0.4.1) | Vuelve a cerrarse, pero solo **al terminar** el onboarding y con 3 s de retraso, no en cada salida (cerrarlo y reabrirlo seguido dejaba el puerto ocupado) |
+
+## Ya estaba bien (no se tocó)
+Texturas de la Tierra, segundero de Inicio, brújula, GeoJSON, `RepaintBoundary` por sección, `TickerMode` por sección
+y la pausa del vídeo al ocultarse (v0.4.1).
+
+## Cómo comprobarlo
+1. `flutter run --profile` + DevTools › Performance: abrir la pestaña de la flor, comparar tiempo de raster/UI por fotograma.
+2. DevTools › Memory: ir a Inicio, salir a otra sección o a otra app 1 min y ver que baja la memoria nativa (vídeo).
+3. Deslizar entre secciones por primera vez tras 2 s: no debe haber tirón al construir la página.
+4. Android Studio › Profiler (energía/CPU) al volver a la app varias veces: sin picos de GPS.
+
+## Pendiente (no hecho, por riesgo sin poder medir)
+- Reducir a 15 fps la escena de la flor cuando no hay destellos ni cielo cambiante.
+- Descargar de memoria secciones lejanas (hoy `AutomaticKeepAlive` las conserva todas tras visitarlas).
+- Convertir los fondos PNG a WebP y el vídeo a menor resolución.

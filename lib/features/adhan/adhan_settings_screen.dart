@@ -240,7 +240,14 @@ class _AdhanSettingsScreenState extends ConsumerState<AdhanSettingsScreen> {
                   state: store[m.id] ?? const MzState(),
                   selected: prefs.muezzin == m.id,
                   playing: previewing == m.id,
-                  onSelect: () => pn.setMuezzin(m.id),
+                  onSelect: () {
+                    pn.setMuezzin(m.id);
+                    // Al elegir un muezzin se descargan sus grabaciones para que suenen sin Internet.
+                    final st = store[m.id];
+                    if (st == null || (st.status != MzStatus.ready && st.status != MzStatus.downloading)) {
+                      ref.read(muezzinStoreProvider.notifier).download(m.id);
+                    }
+                  },
                   onPlay: () => _togglePreview(m, _sourceFor(m.id)),
                   canPlay: _sourceFor(m.id) != null,
                   onImport: () => _pickAudio(m),
@@ -299,6 +306,7 @@ class _AdhanSettingsScreenState extends ConsumerState<AdhanSettingsScreen> {
 
             // ---- Permisos ----
             if (bridge.supported) _PermissionsCard(),
+            _Note(hs.audioCredit),
           ],
         ),
       ),
@@ -503,6 +511,8 @@ class _PermissionsCardState extends ConsumerState<_PermissionsCard> with Widgets
         if (!r.isGranted) await bridge.openNotificationSettings();
       }),
       row(Icons.alarm_on_outlined, hs.permExact, st.exactAllowed, bridge.openExactAlarmSettings),
+      row(Icons.screen_lock_portrait_outlined, hs.permFullScreen, st.fullScreenAllowed, bridge.openFullScreenSettings),
+      row(Icons.layers_outlined, hs.permOverlay, st.overlayAllowed, bridge.openOverlaySettings),
       row(Icons.battery_charging_full_outlined, hs.permBattery, st.batteryUnrestricted, bridge.openBatterySettings),
       Padding(padding: const EdgeInsets.fromLTRB(14, 4, 14, 12), child: Text(hs.permNote, style: const TextStyle(color: AppColors.text2, fontSize: 12, height: 1.4))),
     ]);

@@ -38,7 +38,8 @@ class HabitStrings {
         2 => _t('Brote', 'برعم'),
         3 => _t('Flor abriéndose', 'زهرة تتفتّح'),
         4 => _t('Flor en plenitud', 'زهرة متفتّحة'),
-        _ => _t('Marchitándose: puede recuperarse', 'تذبل: يمكنها أن تتعافى'),
+        5 => _t('Marchitándose: puede recuperarse', 'تذبل: يمكنها أن تتعافى'),
+        _ => _t('Sin pétalos: vuelve con constancia', 'بلا بتلات: تعود بالمداومة'),
       };
 
   // ------------------------------------------------------------ seguimiento
@@ -64,7 +65,7 @@ class HabitStrings {
 
   // ---------------------------------------------- textos de las notificaciones
   String get followTitle => _t('Recordatorio de oración', 'تذكير بالصلاة');
-  String get followBody => _t('هل صليت؟\n¿Has realizado tu oración?', 'هل صليت؟');
+  String get followBody => _t('¿Has realizado tu oración?', 'هل صليت؟');
   String get actionYes => btnYes;
   String get actionNotYet => btnNotYet;
   String adhanTitle(String prayer) => _t('Es la hora de $prayer', 'حان وقت $prayer');
@@ -112,14 +113,18 @@ class HabitStrings {
   String get warnNoAudio => _t(
       'El muezzin elegido no tiene audio: a la hora de la oración solo se mostrará el aviso del sistema. Elige un archivo de audio abajo.',
       'المؤذّن المختار ليس لديه صوت: عند وقت الصلاة سيظهر تنبيه النظام فقط. اختر ملفًا صوتيًا في الأسفل.');
+  String get audioCredit => _t(
+      'Grabaciones: colección pública Kiwifu/adhan-mp3 (uso libre según su autor). Los derechos de las grabaciones originales son de sus autores.',
+      'التسجيلات: مجموعة Kiwifu/adhan-mp3 العامة (استخدام حر بحسب صاحبها). حقوق التسجيلات الأصلية لأصحابها.');
   String get secTest => _t('Probar', 'تجربة');
   String get testTitle => _t('Probar el Adhan ahora', 'جرّب الأذان الآن');
   String get testSub => _t(
-      'Suena en 10 segundos (aunque cierres la app) y a los 25 s llega «¿has rezado?». La prueba no se registra.',
-      'يُسمَع بعد 10 ثوانٍ (حتى لو أغلقت التطبيق) وبعد 25 ثانية يصل «هل صليت؟». لا تُسجَّل التجربة.');
+      'Bloquea el móvil: en 10 segundos suena el Adhan con su pantalla y, a los 25 s, aparece «¿has rezado?». La prueba no se registra.',
+      'اقفل الهاتف: بعد 10 ثوانٍ يُسمَع الأذان بشاشته، وبعد 25 ثانية تظهر «هل صليت؟». لا تُسجَّل التجربة.');
   String get testStarted => _t('Programado: sonará en 10 segundos. Puedes bloquear el móvil.', 'تمت الجدولة: سيُسمَع بعد 10 ثوانٍ. يمكنك قفل الهاتف.');
   String get previewTitle => _t('Vista previa de etapas', 'معاينة المراحل');
   String get previewNote => _t('Solo para ver cómo se ve. No se guarda ni cambia tu flor.', 'للمعاينة فقط. لا يُحفظ ولا يغيّر زهرتك.');
+  String get previewHour => _t('Hora del día', 'الساعة');
   String get previewGrowth => _t('Crecimiento', 'النمو');
   String get previewVitality => _t('Vitalidad', 'الحيوية');
   String get previewReset => _t('Volver a mi flor', 'العودة إلى زهرتي');
@@ -139,6 +144,8 @@ class HabitStrings {
   String get secPermissions => _t('Permisos y fiabilidad', 'الأذونات والموثوقية');
   String get permNotifications => _t('Notificaciones', 'الإشعارات');
   String get permExact => _t('Alarmas exactas', 'المنبّهات الدقيقة');
+  String get permOverlay => _t('Mostrar sobre otras apps', 'العرض فوق التطبيقات الأخرى');
+  String get permFullScreen => _t('Mostrar el Adhan sobre el bloqueo', 'عرض الأذان فوق شاشة القفل');
   String get permBattery => _t('Sin restricciones de batería', 'بدون قيود البطارية');
   String get permGranted => _t('Permitido', 'مسموح');
   String get permMissing => _t('Falta permitirlo', 'يلزم السماح');

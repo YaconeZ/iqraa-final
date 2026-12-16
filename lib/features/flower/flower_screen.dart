@@ -1,14 +1,17 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../core/habits/habit_strings.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/page_insets.dart';
+import '../adhan/adhan_scheduler.dart' show sunTimesProvider;
 import '../adhan/prayer_log_sheet.dart';
 import 'flower_engine.dart';
 import 'flower_identity.dart';
 import 'flower_painter.dart';
 import 'flower_provider.dart';
+import 'sky.dart';
 
 /// Página de la flor: tierra y planta, nada más. Sin números, gráficos ni tablas.
 /// Dos botones discretos: releer el significado de la semilla y ver/confirmar las oraciones de hoy.
@@ -31,6 +34,12 @@ class _FlowerScreenState extends ConsumerState<FlowerScreen> with TickerProvider
   bool _calm = false;
   // Vista previa de etapas (no se guarda): sustituye a los valores reales mientras la hoja está abierta.
   final ValueNotifier<(double, double)?> _override = ValueNotifier<(double, double)?>(null);
+  final ValueNotifier<double?> _hour = ValueNotifier<double?>(null); // hora de la vista previa
+  Timer? _minute; // refresca el cielo cada medio minuto (también en modo calmado)
+  // Reloj de repintado a ~30 fps: la escena es ambiental (balanceo, nubes, destellos) y no necesita 60.
+  // El AnimationController sigue yendo a 60 pero solo repinta un fotograma de cada dos: mitad de GPU/CPU.
+  final ValueNotifier<int> _frame = ValueNotifier<int>(0);
+  int _frameCount = 0;
 
   @override
   void initState() {
@@ -54,6 +63,13 @@ class _FlowerScreenState extends ConsumerState<FlowerScreen> with TickerProvider
       _fromV = _toV;
       _grow.value = 1;
     }
+    _ambient.addListener(() {
+      if ((++_frameCount).isEven) _frame.value = _frameCount;
+    });
+    _minute = Timer.periodic(const Duration(seconds: 30), (_) {
+      // Solo si la página está a la vista: no se despierta la CPU para una pantalla oculta.
+      if (mounted && TickerMode.of(context)) setState(() {});
+    });
     _grow.addStatusListener((s) {
       if (s == AnimationStatus.completed) writeShown(ref, _toG, _toV);
     });
@@ -78,6 +94,9 @@ class _FlowerScreenState extends ConsumerState<FlowerScreen> with TickerProvider
     _grow.dispose();
     _plant.dispose();
     _override.dispose();
+    _hour.dispose();
+    _frame.dispose();
+    _minute?.cancel();
     super.dispose();
   }
 
@@ -89,6 +108,7 @@ class _FlowerScreenState extends ConsumerState<FlowerScreen> with TickerProvider
   void _openPreview() {
     final hs = HabitStrings.of(context);
     var g = _g, v = _v;
+    var hour = DateTime.now().hour + DateTime.now().minute / 60;
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: Colors.transparent,
@@ -107,6 +127,10 @@ class _FlowerScreenState extends ConsumerState<FlowerScreen> with TickerProvider
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(hs.previewTitle, style: const TextStyle(color: AppColors.goldLight, fontWeight: FontWeight.w600)),
               Text(hs.previewNote, style: const TextStyle(color: AppColors.text2, fontSize: 12)),
+              Text(
+                'id: ${ref.read(flowerIdentityProvider).valueOrNull?.id ?? '—'}  ·  ${ref.read(flowerIdentityProvider).valueOrNull?.key ?? '—'}',
+                style: const TextStyle(color: AppColors.text2, fontSize: 10),
+              ),
               const SizedBox(height: 6),
               Text(hs.previewGrowth, style: const TextStyle(color: AppColors.text, fontSize: 13)),
               Slider(
@@ -130,6 +154,17 @@ class _FlowerScreenState extends ConsumerState<FlowerScreen> with TickerProvider
                   _override.value = (g, v);
                 },
               ),
+              Text(hs.previewHour, style: const TextStyle(color: AppColors.text, fontSize: 13)),
+              Slider(
+                value: hour,
+                min: 0,
+                max: 24,
+                activeColor: AppColors.gold,
+                onChanged: (x) {
+                  setS(() => hour = x);
+                  _hour.value = x;
+                },
+              ),
               Align(
                 alignment: AlignmentDirectional.centerEnd,
                 child: TextButton(onPressed: () => Navigator.pop(ctx), child: Text(hs.previewReset)),
@@ -138,7 +173,10 @@ class _FlowerScreenState extends ConsumerState<FlowerScreen> with TickerProvider
           ),
         ),
       ),
-    ).whenComplete(() => _override.value = null);
+    ).whenComplete(() {
+      _override.value = null;
+      _hour.value = null;
+    });
   }
 
   void _retarget(FlowerView next) {
@@ -164,10 +202,11 @@ class _FlowerScreenState extends ConsumerState<FlowerScreen> with TickerProvider
     final idAsync = ref.watch(flowerIdentityProvider);
     if (idAsync.hasError) debugPrint('Flor: error al crear la identidad: ${idAsync.error}');
     // Si la identidad no pudiera crearse, nunca se deja la página en blanco.
-    final identity = idAsync.valueOrNull ??
-        const FlowerIdentity(colorIds: ['rosa'], kind: PetalGradient.solid);
+    // Mientras carga (o si falla) se usa una identidad provisional: la escena SIEMPRE se dibuja.
+    final identity = idAsync.valueOrNull ?? const FlowerIdentity(colorIds: ['rosa'], kind: PetalGradient.solid);
     final stage = ref.watch(flowerViewProvider.select((v) => v.stage));
     final firstVisit = !ref.watch(flowerIntroSeenProvider);
+    final sun = ref.watch(sunTimesProvider);
     final pad = pagePadding(context, top: 6, bottom: 0);
 
     return Stack(
@@ -179,7 +218,7 @@ class _FlowerScreenState extends ConsumerState<FlowerScreen> with TickerProvider
             label: hs.stageLabel(stage.index),
             child: RepaintBoundary(
               child: AnimatedBuilder(
-                animation: Listenable.merge([_grow, _plant, _override]),
+                animation: Listenable.merge([_grow, _plant, _override, _hour]),
                 builder: (_, __) {
                   final o = _override.value;
                   final g = o?.$1 ?? _g, v = o?.$2 ?? _v;
@@ -189,9 +228,15 @@ class _FlowerScreenState extends ConsumerState<FlowerScreen> with TickerProvider
                         growth: g,
                         vitality: v,
                         wilt: wiltFactor(g, v),
+                        dead: deadFactor(g, v),
+                        riseMin: sun == null ? null : minutesOfDay(sun.sunrise),
+                        setMin: sun == null ? null : minutesOfDay(sun.sunset),
+                        hourOverride: _hour.value,
+                        tick: DateTime.now().minute,
                         plant: _plant.value,
                         identity: identity,
                         time: _ambient,
+                        repaintOn: _frame,
                         calm: _calm,
                       ),
                     ),
@@ -201,6 +246,16 @@ class _FlowerScreenState extends ConsumerState<FlowerScreen> with TickerProvider
             ),
           ),
         ),
+        if (idAsync.hasError)
+          Positioned(
+            left: 20,
+            right: 20,
+            bottom: 140,
+            child: Text(
+              'Error al crear la identidad de la flor:\n${idAsync.error}',
+              style: const TextStyle(color: Color(0xFFFFB4AB), fontSize: 12),
+            ),
+          ),
         Positioned(
           top: pad.top,
           left: 16,

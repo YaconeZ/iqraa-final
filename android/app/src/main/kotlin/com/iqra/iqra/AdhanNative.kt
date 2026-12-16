@@ -34,6 +34,7 @@ data class AdhanAlarm(
     val title: String,
     val text: String,
     val sub: String,
+    val subAr: String, // nombre de la oración en árabe (siempre)
     val source: String, // "file:/ruta" | "url:https://…" | ""
     val stream: String, // "alarm" | "media" | "notification"
     val yes: String,
@@ -45,7 +46,7 @@ data class AdhanAlarm(
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("id", id).put("at", at).put("kind", kind).put("prayer", prayer).put("day", day)
-        .put("scheduledAt", scheduledAt).put("title", title).put("text", text).put("sub", sub)
+        .put("scheduledAt", scheduledAt).put("title", title).put("text", text).put("sub", sub).put("subAr", subAr)
         .put("source", source).put("stream", stream).put("yes", yes).put("notYet", notYet)
         .put("stop", stop).put("channelAdhan", channelAdhan).put("channelFollow", channelFollow)
         .put("channelTime", channelTime)
@@ -54,7 +55,7 @@ data class AdhanAlarm(
         fun fromJson(j: JSONObject) = AdhanAlarm(
             id = j.getInt("id"), at = j.getLong("at"), kind = j.getString("kind"),
             prayer = j.getInt("prayer"), day = j.getString("day"), scheduledAt = j.getLong("scheduledAt"),
-            title = j.optString("title"), text = j.optString("text"), sub = j.optString("sub"),
+            title = j.optString("title"), text = j.optString("text"), sub = j.optString("sub"), subAr = j.optString("subAr"),
             source = j.optString("source"), stream = j.optString("stream", "alarm"),
             yes = j.optString("yes"), notYet = j.optString("notYet"), stop = j.optString("stop"),
             channelAdhan = j.optString("channelAdhan", "Adhan"),
@@ -67,7 +68,7 @@ data class AdhanAlarm(
             kind = m["kind"] as String, prayer = (m["prayer"] as Number).toInt(),
             day = m["day"] as String, scheduledAt = (m["scheduledAt"] as Number).toLong(),
             title = m["title"] as? String ?: "", text = m["text"] as? String ?: "",
-            sub = m["sub"] as? String ?: "", source = m["source"] as? String ?: "",
+            sub = m["sub"] as? String ?: "", subAr = m["subAr"] as? String ?: "", source = m["source"] as? String ?: "",
             stream = m["stream"] as? String ?: "alarm", yes = m["yes"] as? String ?: "",
             notYet = m["notYet"] as? String ?: "", stop = m["stop"] as? String ?: "",
             channelAdhan = m["channelAdhan"] as? String ?: "Adhan",
@@ -226,9 +227,27 @@ object AdhanScheduler {
     }
 }
 
+/** Respuesta del usuario a «¿has rezado?» (desde la pantalla, el botón de la notificación, etc.). */
+object PrayerAnswers {
+    fun record(c: Context, a: AdhanAlarm, answer: String) {
+        AdhanStore.addEvent(
+            c,
+            JSONObject()
+                .put("day", a.day)
+                .put("prayer", a.prayer)
+                .put("scheduledAt", a.scheduledAt)
+                .put("answer", answer)
+                .put("answeredAt", System.currentTimeMillis()),
+        )
+        (c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(a.id)
+        AdhanPlugin.notifyEventsAvailable() // si la app está abierta, se entera al instante
+    }
+}
+
 object AdhanNotifications {
-    const val CH_PLAYING = "iqra_adhan_playing"
-    const val CH_FOLLOW = "iqra_prayer_follow"
+    // Canales de importancia ALTA (necesario para que Android abra la pantalla completa).
+    const val CH_ALERT = "iqra_adhan_alert"
+    const val CH_FOLLOW = "iqra_prayer_follow_v2"
     const val CH_TIME = "iqra_prayer_time"
     const val ACTION_ANSWER = "com.iqra.iqra.PRAYER_ANSWER"
     const val PLAYING_ID = 41001
@@ -238,8 +257,15 @@ object AdhanNotifications {
     private fun ensureChannels(c: Context, a: AdhanAlarm) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val m = nm(c)
-        m.createNotificationChannel(NotificationChannel(CH_PLAYING, a.channelAdhan, NotificationManager.IMPORTANCE_LOW).apply { setSound(null, null) })
-        m.createNotificationChannel(NotificationChannel(CH_FOLLOW, a.channelFollow, NotificationManager.IMPORTANCE_DEFAULT))
+        // El audio lo reproduce el servicio: el canal del aviso del Adhan no suena ni vibra.
+        m.createNotificationChannel(NotificationChannel(CH_ALERT, a.channelAdhan, NotificationManager.IMPORTANCE_HIGH).apply {
+            setSound(null, null)
+            enableVibration(false)
+            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+        })
+        m.createNotificationChannel(NotificationChannel(CH_FOLLOW, a.channelFollow, NotificationManager.IMPORTANCE_HIGH).apply {
+            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+        })
         m.createNotificationChannel(NotificationChannel(CH_TIME, a.channelTime, NotificationManager.IMPORTANCE_HIGH))
     }
 
@@ -252,7 +278,13 @@ object AdhanNotifications {
         return PendingIntent.getActivity(c, code, launch, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     }
 
-    /** «¿Has realizado tu oración?» con los botones «Sí, he rezado» y «Todavía no». */
+    /** Pantalla completa (sobre el bloqueo, como la alarma del teléfono). */
+    private fun screenIntent(c: Context, a: AdhanAlarm, cls: Class<*>): PendingIntent {
+        val i = Intent(c, cls).putExtra("id", a.id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        return PendingIntent.getActivity(c, a.id, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    }
+
+    /** «¿Has realizado tu oración?»: pantalla completa + botones «Sí, he rezado» y «Todavía no» en la notificación. */
     @Suppress("DEPRECATION")
     fun postFollowUp(c: Context, a: AdhanAlarm) {
         ensureChannels(c, a)
@@ -262,6 +294,7 @@ object AdhanNotifications {
                 .putExtra("scheduledAt", a.scheduledAt).putExtra("answer", ans)
             return PendingIntent.getBroadcast(c, code, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         }
+        val screen = screenIntent(c, a, PrayerCheckActivity::class.java)
         val n = builder(c, CH_FOLLOW)
             .setSmallIcon(R.drawable.ic_stat_adhan)
             .setContentTitle(a.title)
@@ -270,12 +303,29 @@ object AdhanNotifications {
             .setSubText(a.sub)
             .setAutoCancel(true)
             .setCategory(Notification.CATEGORY_REMINDER)
-            .setContentIntent(openAppIntent(c, a.id))
-            // Las respuestas son BroadcastReceiver: no abren la app.
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
+            .setContentIntent(screen)
+            .setFullScreenIntent(screen, true)
+            // Los botones son BroadcastReceiver: no abren la app.
             .addAction(0, a.yes, answer("yes", a.id * 2 + 1))
             .addAction(0, a.notYet, answer("notYet", a.id * 2))
             .build()
         try { nm(c).notify(a.id, n) } catch (e: Exception) { /* sin permiso de notificaciones */ }
+        wakeScreen(c)
+        OverlayScreens.showCheck(c, a) // si el teléfono está en uso: pantalla completa sobre cualquier app
+    }
+
+    /** Enciende la pantalla un momento para que la alarma se vea aunque el teléfono esté en reposo. */
+    @Suppress("DEPRECATION")
+    fun wakeScreen(c: Context) {
+        try {
+            val pm = c.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+            pm.newWakeLock(
+                android.os.PowerManager.SCREEN_BRIGHT_WAKE_LOCK or android.os.PowerManager.ACQUIRE_CAUSES_WAKEUP,
+                "iqra:alarm",
+            ).acquire(10_000L)
+        } catch (e: Exception) {
+        }
     }
 
     /** Aviso simple (sonido de notificación del teléfono) cuando no hay audio del Adhan que reproducir. */
@@ -292,7 +342,7 @@ object AdhanNotifications {
         try { nm(c).notify(a.id, n) } catch (e: Exception) { }
     }
 
-    /** Notificación del servicio mientras suena el Adhan, con botón para detenerlo. */
+    /** Notificación del servicio mientras suena el Adhan: pantalla completa con el botón de silencio. */
     @Suppress("DEPRECATION")
     fun playing(c: Context, a: AdhanAlarm): Notification {
         ensureChannels(c, a)
@@ -300,13 +350,16 @@ object AdhanNotifications {
             c, 9, Intent(c, AdhanService::class.java).setAction(AdhanService.ACTION_STOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val b = builder(c, CH_PLAYING)
+        val screen = screenIntent(c, a, AdhanAlarmActivity::class.java)
+        val b = builder(c, CH_ALERT)
             .setSmallIcon(R.drawable.ic_stat_adhan)
             .setContentTitle(a.title)
             .setContentText(a.text)
             .setOngoing(true)
-            .setCategory(Notification.CATEGORY_SERVICE)
-            .setContentIntent(openAppIntent(c, a.id))
+            .setCategory(Notification.CATEGORY_ALARM)
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
+            .setContentIntent(screen)
+            .setFullScreenIntent(screen, true)
             .addAction(0, a.stop, stop)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) b.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
         return b.build()

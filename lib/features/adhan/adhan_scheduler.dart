@@ -38,7 +38,7 @@ List<Map<String, Object?>> buildAlarms({
   required GeoPoint point,
   required AppSettings settings,
   required AdhanPrefs prefs,
-  required String? Function(String muezzinId) localPath,
+  required String? Function(String muezzinId, bool fajr) localPath,
   required DateTime now,
   int days = kScheduleDays,
   TrackingConfig tracking = kTrackingConfig,
@@ -49,7 +49,7 @@ List<Map<String, Object?>> buildAlarms({
 
   String sourceFor(int prayer) {
     final id = prefs.muezzinFor(prayer);
-    final local = localPath(id);
+    final local = localPath(id, prayer == 0); // Fajr usa su propia versión si existe
     if (local != null) return 'file:$local';
     final url = kMuezzinUrls[id] ?? '';
     return url.isNotEmpty ? 'url:$url' : '';
@@ -66,6 +66,7 @@ List<Map<String, Object?>> buildAlarms({
         'day': dateKey(day),
         'scheduledAt': t.millisecondsSinceEpoch,
         'sub': name,
+        'subAr': '', // el árabe solo se muestra si el idioma elegido es el árabe (ya va en 'sub')
         'yes': hs.actionYes,
         'notYet': hs.actionNotYet,
         'stop': hs.adhanStop,
@@ -117,6 +118,19 @@ final todayTimesProvider = Provider<Map<int, DateTime>?>((ref) {
   return {for (var i = 0; i < 5; i++) i: m[prayerOrder[i]]!};
 });
 
+/// Amanecer y atardecer de hoy (o null si aún no se conoce la ubicación).
+final sunTimesProvider = Provider<({DateTime sunrise, DateTime sunset})?>((ref) {
+  final s = ref.watch(settingsProvider);
+  final p = ref.watch(geoProvider).valueOrNull ?? lastKnownPoint(ref.read(prefsProvider));
+  if (p == null) return null;
+  final now = DateTime.now();
+  try {
+    return sunTimesFor(p, DateTime(now.year, now.month, now.day, 12), s);
+  } catch (_) {
+    return null;
+  }
+});
+
 class AdhanScheduler {
   final Ref _ref;
   AdhanScheduler(this._ref);
@@ -131,18 +145,22 @@ class AdhanScheduler {
     try {
       if (await Geolocator.isLocationServiceEnabled()) {
         var perm = await Geolocator.checkPermission();
-        // AdhanHost puede arrancar antes de que se construya una pantalla que
-        // use geoProvider; pedimos aquí el permiso para no dejar cero alarmas.
+        // AdhanHost puede arrancar antes de construir una pantalla que use
+        // geoProvider; pedimos aquí el permiso para no dejar cero alarmas.
         if (perm == LocationPermission.denied) {
           perm = await Geolocator.requestPermission();
         }
         if (perm == LocationPermission.always || perm == LocationPermission.whileInUse) {
-          Position? pos;
-          try {
-            pos = await Geolocator.getCurrentPosition(
-                desiredAccuracy: LocationAccuracy.low, timeLimit: const Duration(seconds: 8));
-          } catch (_) {
-            pos = await Geolocator.getLastKnownPosition();
+          // Ahorro de batería: una posición de hace menos de 2 h sirve (los horarios cambian poco
+          // en kilómetros); solo si no la hay se enciende el GPS.
+          Position? pos = await Geolocator.getLastKnownPosition();
+          final DateTime? ts = pos?.timestamp;
+          final fresh = ts != null && DateTime.now().difference(ts) < const Duration(hours: 2);
+          if (!fresh) {
+            try {
+              pos = await Geolocator.getCurrentPosition(
+                  desiredAccuracy: LocationAccuracy.low, timeLimit: const Duration(seconds: 8));
+            } catch (_) {/* se usa la última conocida, si hay */}
           }
           if (pos != null) return GeoPoint(pos.latitude, pos.longitude);
         }
@@ -152,7 +170,21 @@ class AdhanScheduler {
   }
 
   /// Recalcula y reprograma. Sin `force`, no hace nada si no cambió nada relevante.
-  Future<int> sync({bool force = false}) => _running ??= _sync(force).whenComplete(() => _running = null);
+  Future<int> sync({bool force = false}) {
+    final running = _running;
+    if (running == null) return _start(force);
+    if (!force) return running;
+    return running.then((_) => _start(true)); // un cambio de ajustes nunca se pierde por una sincronización en curso
+  }
+
+  Future<int> _start(bool force) {
+    late final Future<int> f;
+    f = _sync(force).whenComplete(() {
+      if (identical(_running, f)) _running = null;
+    });
+    _running = f;
+    return f;
+  }
 
   Future<int> _sync(bool force) async {
     final bridge = _ref.read(adhanBridgeProvider);
@@ -160,6 +192,9 @@ class AdhanScheduler {
     final s = _ref.read(settingsProvider);
     if (!s.onboarded) return 0;
     final p = _ref.read(prefsProvider);
+    // Al volver a la app no se recalcula todo cada vez: si se sincronizó hace poco, no se hace nada.
+    final recent = DateTime.now().millisecondsSinceEpoch - (p.getInt('adhan.sync_at') ?? 0) < 15 * 60 * 1000;
+    if (!force && recent && p.getString('adhan.sig') != null) return p.getInt('adhan.count') ?? 0;
     final point = await _resolvePoint(s, p);
     if (point == null) return 0;
     final prefs = _ref.read(adhanPrefsProvider);
@@ -177,7 +212,7 @@ class AdhanScheduler {
       now.timeZoneName,
       languageOf(s),
       prefs.signature,
-      store.entries.map((e) => '${e.key}:${e.value.status == MzStatus.ready}').join(','),
+      store.entries.map((e) => '${e.key}:${e.value.status == MzStatus.ready}:${e.value.fajrPath != null}').join(','),
       dateKey(now),
     ].join('|');
     final lastAt = p.getInt('adhan.sync_at') ?? 0;
@@ -189,7 +224,11 @@ class AdhanScheduler {
       point: point,
       settings: s,
       prefs: prefs,
-      localPath: (id) => store[id]?.status == MzStatus.ready ? store[id]!.path : null,
+      localPath: (id, fajr) {
+        final s = store[id];
+        if (s == null || s.status != MzStatus.ready) return null;
+        return fajr ? (s.fajrPath ?? s.path) : s.path;
+      },
       now: now,
     );
     final n = await bridge.schedule(alarms);
@@ -223,6 +262,7 @@ class AdhanScheduler {
           'day': dateKey(now),
           'scheduledAt': now.millisecondsSinceEpoch,
           'sub': hs.prayerName(0),
+          'subAr': '',
           'title': title,
           'text': text,
           'source': kind == 'adhan' ? source : '',
@@ -310,7 +350,9 @@ class _AdhanHostState extends ConsumerState<AdhanHost> with WidgetsBindingObserv
     );
     final sched = ref.read(adhanSchedulerProvider);
     await sched.drainEvents();
-    await sched.sync();
+    unawaited(Future<void>.delayed(const Duration(seconds: 3), () {
+      if (mounted) sched.sync();
+    }));
     await _askNotificationsOnce();
   }
 
@@ -337,7 +379,7 @@ class _AdhanHostState extends ConsumerState<AdhanHost> with WidgetsBindingObserv
   void _resync() {
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 1200), () {
-      if (mounted) ref.read(adhanSchedulerProvider).sync();
+      if (mounted) ref.read(adhanSchedulerProvider).sync(force: true);
     });
   }
 
@@ -349,7 +391,7 @@ class _AdhanHostState extends ConsumerState<AdhanHost> with WidgetsBindingObserv
     );
     ref.listen(adhanPrefsProvider.select((p) => p.signature), (_, __) => _resync());
     ref.listen(
-      muezzinStoreProvider.select((m) => m.entries.map((e) => '${e.key}:${e.value.status == MzStatus.ready}').join(',')),
+      muezzinStoreProvider.select((m) => m.entries.map((e) => '${e.key}:${e.value.status == MzStatus.ready}:${e.value.fajrPath != null}').join(',')),
       (_, __) => _resync(),
     );
     return widget.child;

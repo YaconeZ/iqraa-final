@@ -47,28 +47,38 @@ class FlowerConfig {
   final double openingAt;
   final double bloomAt;
 
+  /// Lo que resta un día cada oración que el usuario DECLARÓ «todavía no» y no confirmó después
+  /// (proporcional: 5 de 5 resta `missPenalty`). Sin responder no resta nada.
+  final double missPenalty;
+
   /// Por debajo de esta vitalidad (con la planta ya brotada) se muestra «marchitándose».
   final double wiltBelowVitality;
+
+  /// Por debajo de esta vitalidad la flor «muere» (se caen todos los pétalos). Se recupera
+  /// con constancia: oraciones a tiempo y lectura.
+  final double deadBelowVitality;
 
   const FlowerConfig({
     this.weightOnTime = 1.0,
     this.weightLate = 0.55,
-    this.prayerShare = 0.7,
-    this.readingShare = 0.3,
+    this.prayerShare = 0.65,
+    this.readingShare = 0.35,
     this.pagesForFullReading = 2.0,
-    this.daysToBloom = 28.0,
+    this.daysToBloom = 21.0,
     this.dailyLoss = 0.6,
     this.idleLossFactor = 0.5,
     this.ewmaHalfLifeDays = 5.0,
-    this.healthyLevel = 0.5,
-    this.maxVitalityDrop = 0.04,
+    this.healthyLevel = 0.8,
+    this.maxVitalityDrop = 0.05,
     this.maxVitalityRise = 0.10,
-    this.initialEwma = 0.6,
+    this.initialEwma = 0.8,
+    this.missPenalty = 0.30,
     this.sproutAt = 6.0,
     this.budAt = 22.0,
     this.openingAt = 45.0,
     this.bloomAt = 75.0,
-    this.wiltBelowVitality = 0.5,
+    this.wiltBelowVitality = 0.38,
+    this.deadBelowVitality = 0.08,
   });
 
   double get alpha => 1 - math.pow(0.5, 1 / ewmaHalfLifeDays).toDouble();
@@ -77,7 +87,7 @@ class FlowerConfig {
 
 const FlowerConfig kFlowerConfig = FlowerConfig();
 
-enum FlowerStage { seed, sprout, bud, opening, bloom, wilting }
+enum FlowerStage { seed, sprout, bud, opening, bloom, wilting, dead }
 
 double clamp01(double v) => v < 0 ? 0 : (v > 1 ? 1 : v);
 
@@ -87,8 +97,9 @@ double smoothstep(double edge0, double edge1, double x) {
   return t * t * (3 - 2 * t);
 }
 
-/// Valor de un día entre 0 y 1.
-double dayScore(DayLog d, [FlowerConfig c = kFlowerConfig]) {
+/// Valor de un día: de 0 a 1 (puede bajar hasta `-missPenalty` si el usuario declaró «todavía no»
+/// y no lo confirmó después). Con [misses] en false solo cuenta lo positivo (la vista de HOY).
+double dayScore(DayLog d, [FlowerConfig c = kFlowerConfig, bool misses = true]) {
   var p = 0.0;
   for (final r in d.prayers.values) {
     if (r.status == PrayerStatus.onTime) {
@@ -99,11 +110,14 @@ double dayScore(DayLog d, [FlowerConfig c = kFlowerConfig]) {
   }
   final prayer = clamp01(p / 5);
   final reading = clamp01(d.pagesRead / c.pagesForFullReading);
-  return clamp01(c.prayerShare * prayer + c.readingShare * reading);
+  var s = c.prayerShare * prayer + c.readingShare * reading;
+  if (misses) s -= c.missPenalty * (d.count(PrayerStatus.notYet) / 5);
+  return s < -c.missPenalty ? -c.missPenalty : (s > 1 ? 1 : s);
 }
 
 FlowerStage stageOf(double growth, double vitality, [FlowerConfig c = kFlowerConfig]) {
   if (growth < c.sproutAt) return FlowerStage.seed;
+  if (vitality < c.deadBelowVitality) return FlowerStage.dead;
   if (vitality < c.wiltBelowVitality) return FlowerStage.wilting;
   if (growth < c.budAt) return FlowerStage.sprout;
   if (growth < c.openingAt) return FlowerStage.bud;
@@ -115,6 +129,12 @@ FlowerStage stageOf(double growth, double vitality, [FlowerConfig c = kFlowerCon
 double wiltFactor(double growth, double vitality, [FlowerConfig c = kFlowerConfig]) {
   if (growth < c.sproutAt) return 0;
   return smoothstep(c.wiltBelowVitality + 0.05, 0.15, vitality);
+}
+
+/// 0 = viva, 1 = muerta (sin pétalos). Solo aplica cuando la planta ya brotó.
+double deadFactor(double growth, double vitality, [FlowerConfig c = kFlowerConfig]) {
+  if (growth < c.sproutAt) return 0;
+  return smoothstep(c.deadBelowVitality + 0.06, c.deadBelowVitality - 0.04, vitality);
 }
 
 class FlowerState {
@@ -181,10 +201,11 @@ class FlowerState {
 /// Cierra un día: aplica su valor al crecimiento y a la vitalidad.
 FlowerState applyDay(FlowerState s, DayLog d, {FlowerConfig c = kFlowerConfig}) {
   final score = dayScore(d, c);
-  final loss = (1 - score) * c.dailyLoss * (d.hasActivity ? 1.0 : c.idleLossFactor);
+  final pos = score < 0 ? 0.0 : score;
+  final loss = (1 - pos) * c.dailyLoss * (d.hasActivity ? 1.0 : c.idleLossFactor);
   // Una vez brotada, la planta nunca vuelve a ser semilla.
   final floor = s.growth >= c.sproutAt ? c.sproutAt : 0.0;
-  final g = (s.growth + score * c.gainPerPerfectDay - loss).clamp(floor, 100.0).toDouble();
+  final g = (s.growth + pos * c.gainPerPerfectDay - loss).clamp(floor, 100.0).toDouble();
   final e = s.ewma + c.alpha * (score - s.ewma);
   final target = clamp01(e / c.healthyLevel);
   final dv = (target - s.vitality).clamp(-c.maxVitalityDrop, c.maxVitalityRise).toDouble();
@@ -232,6 +253,7 @@ class FlowerView {
   final double vitality;
   final FlowerStage stage;
   final double wilt;
+  final double dead; // 0 viva … 1 muerta
   final double todayScore;
   final List<Map<String, dynamic>> history;
   const FlowerView({
@@ -239,13 +261,14 @@ class FlowerView {
     required this.vitality,
     required this.stage,
     required this.wilt,
+    required this.dead,
     required this.todayScore,
     this.history = const [],
   });
 }
 
 FlowerView viewOf(FlowerState settled, DayLog today, [FlowerConfig c = kFlowerConfig]) {
-  final score = dayScore(today, c);
+  final score = dayScore(today, c, false); // hoy solo suma
   final g = (settled.growth + score * c.gainPerPerfectDay).clamp(0.0, 100.0).toDouble();
   final e = settled.ewma + c.alpha * math.max(0.0, score - settled.ewma);
   final target = clamp01(e / c.healthyLevel);
@@ -257,6 +280,7 @@ FlowerView viewOf(FlowerState settled, DayLog today, [FlowerConfig c = kFlowerCo
     vitality: v,
     stage: stageOf(g, v, c),
     wilt: wiltFactor(g, v, c),
+    dead: deadFactor(g, v, c),
     todayScore: score,
     history: settled.history,
   );

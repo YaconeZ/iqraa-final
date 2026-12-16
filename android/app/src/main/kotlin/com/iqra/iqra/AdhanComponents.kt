@@ -85,6 +85,7 @@ class AdhanBootReceiver : BroadcastReceiver() {
 class AdhanService : Service() {
     companion object {
         const val ACTION_STOP = "com.iqra.iqra.ADHAN_STOP"
+        const val ACTION_ENDED = "com.iqra.iqra.ADHAN_ENDED" // la pantalla del Adhan se cierra sola
     }
 
     private var player: MediaPlayer? = null
@@ -129,6 +130,8 @@ class AdhanService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
+        AdhanNotifications.wakeScreen(this)
+        OverlayScreens.showAdhan(this, a) // si el teléfono está en uso: pantalla completa sobre cualquier app
         play(a)
         return START_NOT_STICKY
     }
@@ -169,6 +172,8 @@ class AdhanService : Service() {
     }
 
     private fun stopAll() {
+        OverlayScreens.dismiss(this)
+        sendBroadcast(Intent(ACTION_ENDED).setPackage(packageName))
         releasePlayer()
         AudioUtil.abandonFocus(this, focus, focusListener)
         focus = null
@@ -177,6 +182,7 @@ class AdhanService : Service() {
     }
 
     override fun onDestroy() {
+        OverlayScreens.dismiss(this)
         releasePlayer()
         AudioUtil.abandonFocus(this, focus, focusListener)
         super.onDestroy()

@@ -11,6 +11,12 @@
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <uses-permission android:name="android.permission.VIBRATE"/>
+    <!-- Pantallas del Adhan y de «¿has rezado?» sobre el bloqueo, como una alarma. -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT"/>
+    <!-- «Mostrar sobre otras apps»: la alarma ocupa toda la pantalla aunque se esté usando otra app. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
+    <!-- Pedir que Android no restrinja la batería de la app (el Adhan no debe retrasarse). -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
     <application
         android:usesCleartextTraffic="true"
         android:label="Iqra"
@@ -61,6 +67,24 @@
             android:name=".AdhanService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
+        <activity
+            android:name=".AdhanAlarmActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask"
+            android:showWhenLocked="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Material.NoActionBar"
+            android:turnScreenOn="true" />
+        <activity
+            android:name=".PrayerCheckActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask"
+            android:showWhenLocked="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Material.NoActionBar"
+            android:turnScreenOn="true" />
         <receiver android:name=".AdhanAlarmReceiver" android:exported="false" />
         <receiver android:name=".PrayerActionReceiver" android:exported="false" />
         <receiver android:name=".AdhanBootReceiver" android:exported="true">

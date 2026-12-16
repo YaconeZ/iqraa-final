@@ -1,4 +1,5 @@
 import 'dart:collection';
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -9,6 +10,7 @@ import '../../core/settings_provider.dart';
 import '../../core/widgets/glass_nav_bar.dart' show NativeNavGate;
 import '../../core/theme/app_theme.dart';
 import '../../l10n/app_localizations.dart';
+import '../adhan/adhan_prefs.dart' show adhanSetupDone;
 
 const _kPort = 8734;
 
@@ -32,6 +34,9 @@ class _EarthOnboardingScreenState extends ConsumerState<EarthOnboardingScreen> {
   bool _loaded = false;
   bool _failed = false;
   bool _finished = false;
+  String? _errorText; // motivo del fallo (se muestra bajo el mensaje de error)
+  Timer? _watchdog; // si el planeta no carga a tiempo, se reintenta solo
+  int _reloads = 0;
 
   @override
   void initState() {
@@ -44,14 +49,44 @@ class _EarthOnboardingScreenState extends ConsumerState<EarthOnboardingScreen> {
   void dispose() {
     // Libera el puerto y la memoria del servidor local (y del WebView) al salir del onboarding.
     NativeNavGate.release();
-    _server?.close();
-    _server = null;
+    _watchdog?.cancel();
+    // El servidor local NO se cierra al salir: cerrarlo y reabrirlo (sobre todo en el primer arranque)
+    // dejaba el puerto ocupado y el planeta sin cargar hasta reiniciar la app.
     super.dispose();
   }
 
   Future<void> _startServer() async {
     _server ??= InAppLocalhostServer(port: _kPort, documentRoot: 'assets/earth/');
-    if (!_server!.isRunning()) await _server!.start();
+    if (!_server!.isRunning()) {
+      try {
+        await _server!.start();
+      } catch (_) {
+        // Un intento más: puede que el puerto se esté liberando.
+        await Future<void>.delayed(const Duration(milliseconds: 400));
+        if (!_server!.isRunning()) await _server!.start();
+      }
+    }
+    // Pequeña pausa: en el primer arranque el WebView del sistema aún se está inicializando.
+    await Future<void>.delayed(const Duration(milliseconds: 250));
+  }
+
+  /// Si la página no termina de cargar (primer arranque, WebView lento…), se recarga sola dos veces
+  /// y solo después se muestra el error.
+  void _armWatchdog() {
+    _watchdog?.cancel();
+    _watchdog = Timer(const Duration(seconds: 7), () {
+      if (!mounted || _loaded) return;
+      if (_reloads < 2) {
+        _reloads++;
+        _web?.reload();
+        _armWatchdog();
+      } else {
+        setState(() {
+          _failed = true;
+          _errorText ??= 'Tiempo de espera agotado al cargar el planeta';
+        });
+      }
+    });
   }
 
   /// Se ejecuta antes que la página: limpia la región anterior y fija (o borra) el nombre.
@@ -78,7 +113,21 @@ class _EarthOnboardingScreenState extends ConsumerState<EarthOnboardingScreen> {
           alpha2: f('alpha2'),
           timezone: tz,
         );
-    if (mounted) context.go('/home');
+    // Primera vez: tras elegir nombre y país, se elige el muezzin.
+    if (mounted) context.go(adhanSetupDone(ref.read(prefsProvider)) ? '/home' : '/muezzin-setup');
+    _closeServerLater();
+  }
+
+  /// Libera el servidor local y su puerto cuando el onboarding ya terminó (la próxima vez se recrea).
+  /// Se cierra con retraso y solo aquí: cerrarlo en cada salida dejaba el puerto ocupado al reentrar.
+  static void _closeServerLater() {
+    final s = _server;
+    Future<void>.delayed(const Duration(seconds: 3), () {
+      if (identical(_server, s)) {
+        s?.close();
+        _server = null;
+      }
+    });
   }
 
   void _retry() {
@@ -100,7 +149,7 @@ class _EarthOnboardingScreenState extends ConsumerState<EarthOnboardingScreen> {
         child: FutureBuilder<void>(
           future: _serverReady,
           builder: (context, snap) {
-            if (snap.hasError) return _error(t);
+            if (snap.hasError) return _error(t, '${snap.error}');
             if (snap.connectionState != ConnectionState.done) return _loader();
             return Stack(children: [
               InAppWebView(
@@ -125,12 +174,23 @@ class _EarthOnboardingScreenState extends ConsumerState<EarthOnboardingScreen> {
                 onWebViewCreated: (c) {
                   _web = c;
                   c.addJavaScriptHandler(handlerName: 'iqraDone', callback: _onDone);
+                  _armWatchdog();
                 },
                 onLoadStop: (_, __) {
+                  _watchdog?.cancel();
                   if (mounted) setState(() => _loaded = true);
+                  // Empujón de redibujado: en el primer arranque el lienzo del planeta podía quedar sin medir.
+                  Future<void>.delayed(const Duration(milliseconds: 900), () {
+                    _web?.evaluateJavascript(source: "try{window.dispatchEvent(new Event('resize'))}catch(e){}");
+                  });
                 },
-                onReceivedError: (_, request, __) {
-                  if ((request.isForMainFrame ?? false) && mounted) setState(() => _failed = true);
+                onReceivedError: (_, request, error) {
+                  if ((request.isForMainFrame ?? false) && mounted) {
+                    setState(() {
+                      _failed = true;
+                      _errorText = '${error.description}';
+                    });
+                  }
                 },
               ),
               IgnorePointer(
@@ -138,7 +198,7 @@ class _EarthOnboardingScreenState extends ConsumerState<EarthOnboardingScreen> {
                 child: AnimatedOpacity(
                   opacity: (_loaded && !_failed) ? 0 : 1,
                   duration: const Duration(milliseconds: 500),
-                  child: _failed ? _error(t) : _loader(),
+                  child: _failed ? _error(t, _errorText) : _loader(),
                 ),
               ),
               if (widget.edit)
@@ -162,11 +222,16 @@ class _EarthOnboardingScreenState extends ConsumerState<EarthOnboardingScreen> {
         child: Center(child: CircularProgressIndicator(color: AppColors.gold)),
       );
 
-  Widget _error(AppLocalizations t) => ColoredBox(
+  Widget _error(AppLocalizations t, [String? detail]) => ColoredBox(
         color: const Color(0xFF02040A),
         child: Center(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Text(t.regionLoadError, style: const TextStyle(color: AppColors.text)),
+            if (detail != null && detail.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+                child: Text(detail, textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFFFFB4AB), fontSize: 12)),
+              ),
             const SizedBox(height: 12),
             FilledButton(
               onPressed: () {

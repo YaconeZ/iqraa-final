@@ -6,7 +6,15 @@ class NativeStatus {
   final bool exactAllowed;
   final bool notificationsAllowed;
   final bool batteryUnrestricted;
-  const NativeStatus({this.exactAllowed = true, this.notificationsAllowed = true, this.batteryUnrestricted = true});
+  final bool fullScreenAllowed; // pantallas sobre el bloqueo (Android 14+: permiso especial)
+  final bool overlayAllowed; // «mostrar sobre otras apps»: pantalla completa con el teléfono en uso
+  const NativeStatus({
+    this.exactAllowed = true,
+    this.notificationsAllowed = true,
+    this.batteryUnrestricted = true,
+    this.fullScreenAllowed = true,
+    this.overlayAllowed = true,
+  });
 }
 
 /// Puente con el código nativo de Android (alarmas exactas, servicio de audio en primer plano
@@ -45,11 +53,15 @@ class AdhanBridge {
       exactAllowed: m['exact'] as bool? ?? true,
       notificationsAllowed: m['notifications'] as bool? ?? true,
       batteryUnrestricted: m['battery'] as bool? ?? true,
+      fullScreenAllowed: m['fullScreen'] as bool? ?? true,
+      overlayAllowed: m['overlay'] as bool? ?? true,
     );
   }
 
   Future<void> openExactAlarmSettings() => _call<void>('openExactAlarmSettings');
   Future<void> openBatterySettings() => _call<void>('openBatterySettings');
+  Future<void> openFullScreenSettings() => _call<void>('openFullScreenSettings');
+  Future<void> openOverlaySettings() => _call<void>('openOverlaySettings');
   Future<void> openNotificationSettings() => _call<void>('openNotificationSettings');
 
   /// Respuestas dadas desde las notificaciones mientras la app estaba cerrada.

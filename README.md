@@ -120,12 +120,30 @@ Para cambiarlo, sustituye el PNG (transparente) manteniendo el nombre.
   cromática, Dart puro), `flower_painter.dart` (`CustomPainter` procedural), `flower_screen.dart`, `flower_provider.dart`.
 
 ### Puntuación de la flor (`FlowerConfig`, un único sitio para pesos y umbrales)
-Valor del día = 0,7·oraciones (puntual 1,0 / posterior 0,55 / sin confirmar 0, «todavía no» 0, nada resta) + 0,3·lectura
-(tope: 2 págs/día). Crecimiento: +3,57 por día perfecto, −0,6·(1−valor) (la mitad si no hubo ningún registro; no responder
-≠ abandonar), nunca vuelve a semilla. Vitalidad: media móvil (vida media 5 días), baja ≤0,04/día y sube ≤0,10/día.
-Hoy solo suma. `tool/sim/flower_sim.py` reproduce el algoritmo; los casos comprobados allí: 40 días de 5 oraciones → flor
-plena; un día malo tras 20 buenos → vitalidad igual; 60 páginas tras 20 días inactivo → sigue semilla; 30 perfectos + 60
-inactivos → marchitándose (aprox. desde el día 18 de abandono); +15 días constantes → recuperada.
+Valor del día = 0,65·oraciones (puntual 1,0 / confirmada tarde 0,55 / sin responder 0) + 0,35·lectura (tope: 2 págs/día)
+− 0,30·(oraciones declaradas «todavía no» y nunca confirmadas / 5). Sin responder no resta; declarar «todavía no» sí.
+Crecimiento: +4,76 por día perfecto (≈21 días de constancia total hasta florecer), −0,6·(1−valor) (la mitad si no hubo
+ningún registro); nunca vuelve a semilla. Vitalidad: media móvil (vida media 5 días) frente a un nivel «sano» de 0,8, baja
+≤0,05/día y sube ≤0,10/día. Vitalidad < 0,38 → marchitándose; < 0,08 → **muerta** (sin pétalos). Se recupera con
+constancia: oraciones a tiempo + lectura (8 días buenos tras estar muerta → de nuevo plena). Hoy solo suma.
+Casos comprobados en `tool/sim/flower_sim.py` (y en las pruebas): 21 días perfectos → flor plena, vitalidad 1; rezar a
+tiempo sin leer → viva pero más apagada (0,81); todo confirmado tarde → muy apagada (0,45); 15 días sin actividad →
+marchitándose; ≥ 3 semanas → muerta; un día malo no cambia la vitalidad; 60 páginas en un día no compensan el abandono.
+
+### Escena de la flor
+Primer día: una **semilla** grande y con volumen que cae a la tierra (`plant`); brota a partir de ≈ el día 2 y crece con
+los días. Cielo sincronizado con la hora del dispositivo (`sky.dart`, con el amanecer y atardecer reales de la ubicación si
+se conocen; si no, 6:30/18:30): degradado día/noche, tonos cálidos al amanecer/atardecer, sol, luna creciente, estrellas,
+nubes y colinas. Flor plena y sana: colores más intensos, brillo satinado, resplandor y destellos (no con «movimiento
+reducido»). Mantener pulsado el icono (i): vista previa de crecimiento, vitalidad y hora del día (no se guarda).
+
+### Pantallas nativas tipo alarma (Android)
+`AdhanAlarmActivity`: al sonar el Adhan se abre sobre el bloqueo con la oración (árabe + idioma elegido), la hora y un botón
+de auriculares tachados que lo silencia; se cierra sola al terminar el audio. `PrayerCheckActivity`: 10 min después,
+pantalla con «هل صليت؟» + la pregunta en el idioma elegido y los botones «Sí, he rezado» / «Todavía no». Ambas se lanzan con
+notificaciones de importancia alta + `fullScreenIntent` (permiso `USE_FULL_SCREEN_INTENT`; en Android 14+ es un permiso
+especial que el usuario puede quitar: la tarjeta de permisos lo muestra). Con el teléfono desbloqueado Android las muestra
+como notificación emergente con los mismos botones.
 
 ### Identidad cromática de la flor
 Misma especie y geometría para todos; el tallo, las hojas, el centro y la tierra son constantes en `flower_painter.dart`
@@ -151,8 +169,13 @@ botones de la notificación, cambio de zona horaria, rendimiento y aspecto de la
   registro es local (`LocalIdentityRegistry`, `isGlobal == false`): solo evita repetir identidades en ese dispositivo. Para
   cumplirlo hace falta un backend con clave única en `identity_key` y reserva atómica (interfaz `IdentityRegistry`), y
   guardar identidad + estado + registros por cuenta.
-- **Audios de los muezzines: no hay ninguna fuente configurada** (no se pudo verificar autenticidad ni derechos de ninguna).
-  Ver `assets/adhan/README.txt` y `lib/features/adhan/muezzin_catalog.dart`. Sin audio, suena el aviso del sistema.
+- **Audios de los muezzines**: fuente = colección pública `Kiwifu/adhan-mp3` (https://github.com/Kiwifu/adhan-mp3, se declara
+  «de uso libre y gratuito» para apps islámicas; no se ha podido comprobar la autenticidad ni los derechos de las grabaciones
+  originales). La app NO incluye audio en el APK: al elegir un muezzin (menú inicial o Ajustes) consulta la lista de archivos
+  del repositorio (API de GitHub, caché de 24 h), elige por su nombre (latino y árabe) el Adhan normal y el de Fajr de ese
+  muezzin, y los descarga al teléfono (suenan sin Internet). Si el repositorio cambia, no hay conexión o se agota el límite
+  de la API de GitHub (60 consultas/hora por IP), la descarga falla con mensaje y reintento. Alternativas: elegir un archivo
+  propio (Ajustes), o poner `assets/adhan/<id>.mp3` / `kMuezzinUrls` en `muezzin_catalog.dart`.
 - Sin imágenes de los muezzines (no hay fuente autorizada): se usan sus iniciales.
 - Los avisos se programan 14 días; si no se abre la app en más tiempo, Android se queda sin alarmas. Cambiar de región sin
   abrir la app no actualiza los horarios hasta la siguiente apertura.
@@ -160,10 +183,55 @@ botones de la notificación, cambio de zona horaria, rendimiento y aspecto de la
   sin él las alarmas son aproximadas. Google Play restringe `USE_EXACT_ALARM`; no se usa.
 - «Detalles dorados»: en este proyecto `AppColors.gold` es en realidad azul claro (#BFDDF4); se respetó la identidad real.
 
+### Menú inicial del muezzin
+Tras elegir nombre y país en el planeta se abre `/muezzin-setup` (también en el siguiente arranque para quien ya hizo el
+onboarding y aún no lo vio; la bandera es `adhan.setup_done`). Texto en el idioma del dispositivo (es/fr/en; cualquier otro,
+p. ej. chino → inglés) y SIEMPRE su línea en árabe debajo; nombres de los muezzines en latino + árabe. Al continuar descarga
+sus grabaciones con barra de progreso; si falla: reintentar o continuar sin audio. Se cambia luego en Ajustes › Adhan y
+notificaciones (al elegir otro muezzin allí también se descarga). Textos en `setup_strings.dart`.
+
 ### Cómo probar
+0. Ajustes › Adhan y notificaciones › «Probar el Adhan ahora»: el Adhan suena a los 10 s (con la app cerrada o el móvil
+   bloqueado) y a los 25 s llega «¿has rezado?» con sus botones; la prueba no se registra. Mantener pulsado el icono (i)
+   de la página de la flor abre una vista previa de etapas y marchitamiento (no se guarda).
 1. `flutter pub get && flutter test`, luego instalar en un Android real (≥13 para ver el permiso de notificaciones).
 2. Ajustes › Adhan y notificaciones: conceder permisos; añadir un `assets/adhan/<id>.mp3` propio para tener audio.
 3. Para ver el Adhan sin esperar: cambiar la hora del móvil a 1 min antes de una oración (Ajustes › Fecha), cerrar la app
    y esperar; +10 min debe llegar «¿has rezado?». Responder desde la notificación y abrir la app: la oración aparece en
    la hoja «Mis oraciones de hoy» (botón ✓ en la página de la flor).
 4. Mushaf: abrir una página 10 s → la flor crece al volver a su página.
+
+### v0.8 — alarma a pantalla completa, permisos del primer arranque y arreglos
+- **Alarma de verdad**: el Adhan y «¿has rezado?» ocupan toda la pantalla. Con el teléfono bloqueado o con la pantalla
+  apagada: Activity lanzada por notificación de pantalla completa + se enciende la pantalla. Con el teléfono en uso (otra
+  app abierta): ventana superpuesta a pantalla completa (`OverlayScreens`, permiso «Mostrar sobre otras apps»,
+  `SYSTEM_ALERT_WINDOW`). Sin ese permiso, Android solo muestra una notificación emergente. Un teléfono apagado del todo
+  no puede sonar. Android 14+/15 y algunos fabricantes (Xiaomi, Huawei…) pueden exigir permisos extra o restringir.
+- **Permisos en el primer arranque** (`/permissions`): ubicación, notificaciones, alarmas exactas, pantalla sobre el
+  bloqueo, mostrar sobre otras apps y batería sin restricciones; uno tras otro, abriendo la pantalla de Android cuando
+  hace falta y esperando a que se vuelva. «Ahora no» los omite; siempre se pueden dar en Ajustes › Adhan y notificaciones.
+- **Idioma**: las ventanas nuevas (permisos, menú del Muezzin, pantallas de alarma) muestran el árabe SOLO si el idioma
+  elegido es el árabe (es/fr/en/ar; otro idioma → inglés).
+- **Cristal líquido**: las pantallas de permisos y del Muezzin ya lo ocultan (`NativeNavGate`).
+- **Planeta del primer arranque**: el servidor local ya no se cierra al salir, hay una pausa inicial, recarga automática
+  (2 veces) si no carga y un redibujado tras cargar. No se pudo reproducir aquí: si falla, la pantalla muestra el motivo.
+
+### v0.9 — rendimiento
+Segunda pasada (flor a ~30 fps con capas en caché, Adhan sin bloquear la interfaz ni sondear el GPS de más, vídeo de
+Inicio liberado al irse, secciones vecinas precalentadas). Detalle y límites en `PERFORMANCE.md`: no se ha medido nada.
+
+### v0.10 — rediseño de las dos ventanas de alarma (solo diseño)
+No cambia cuándo ni cómo se abren (mismos puntos de entrada: `AdhanAlarmActivity`, `PrayerCheckActivity`,
+`OverlayScreens`, `ScreenViews.adhan/check`); solo el aspecto, en `AdhanScreens.kt`.
+- **Adhan** — *mihrab de cristal*: un arco apuntado esmerilado sobre una noche azul, con ondas de sonido que se expanden
+  desde el centro, brillos que derivan y estrellas; cabecera con media luna, oración, adorno de estrella de ocho puntas,
+  hora en trazo fino y un botón de silencio de 62 dp (auriculares tachados) centrado abajo.
+- **¿Has rezado?** — *tarjeta con medallón*: noche ciruela con brillos ámbar, una estrella de ocho puntas gigante que gira
+  una vuelta por minuto y brasas que suben; tarjeta de cristal con un medallón de estrella que sobresale por arriba,
+  pastilla de cristal con la oración y dos botones pequeños (píldoras) lado a lado y centrados.
+- **Cristal**: relleno translúcido, brillo superior, borde con reflejo diagonal y halo. En Android 12+ el desenfoque es real:
+  una copia desenfocada (`RenderEffect`) de la escena se recorta con la forma del cristal; y en la ventana sobre otra app
+  se activa además el desenfoque de lo que hay detrás (`FLAG_BLUR_BEHIND`) si el sistema lo permite. En versiones
+  anteriores queda el cristal translúcido sin desenfoque.
+- Animaciones a ~30 fps y solo mientras la pantalla está a la vista. El árabe sigue mostrándose solo si el idioma es árabe.
+No se ha visto en un dispositivo: usa «Probar el Adhan ahora» (Ajustes › Adhan y notificaciones) para verlas.

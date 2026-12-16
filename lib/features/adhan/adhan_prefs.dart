@@ -3,6 +3,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/settings_provider.dart';
 import 'muezzin_catalog.dart';
 
+/// ¿Ya pasó el usuario por el menú inicial de elección de muezzin?
+bool adhanSetupDone(SharedPreferences p) => p.getBool('adhan.setup_done') ?? false;
+
 /// Preferencias de Adhan y notificaciones (persistentes). Los horarios, el método, la escuela
 /// de Asr y la ubicación NO se duplican aquí: son los de `settingsProvider`.
 class AdhanPrefs {

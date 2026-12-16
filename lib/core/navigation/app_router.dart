@@ -15,7 +15,9 @@ import '../../features/quran/ui/mushaf_reader_screen.dart';
 import '../../features/quran/ui/quran_audio_screen.dart';
 import '../../features/quran/ui/quran_player_screen.dart';
 import '../../features/settings/settings_screen.dart';
+import '../../features/adhan/permissions_setup_screen.dart';
 import '../../features/adhan/adhan_settings_screen.dart';
+import '../../features/adhan/muezzin_setup_screen.dart';
 import '../../features/flower/flower_screen.dart';
 import '../habits/habit_strings.dart';
 import '../../features/onboarding/earth_onboarding_screen.dart';
@@ -28,7 +30,10 @@ final swipeNavEnabledProvider = StateProvider<bool>((_) => true);
 /// El router se crea una vez: si ya hay nombre y región guardados, entra directo a Inicio.
 final routerProvider = Provider<GoRouter>(
   (ref) => buildRouter(
-    ref.read(settingsProvider).onboarded ? '/home' : '/onboarding',
+    // Primer arranque: permisos → nombre y país (planeta) → elegir muezzin → inicio.
+    !permissionsSetupDone(ref.read(prefsProvider))
+        ? '/permissions'
+        : nextStartRoute(ref.read(prefsProvider), ref.read(settingsProvider).onboarded),
   ),
 );
 
@@ -44,6 +49,10 @@ GoRouter buildRouter(String initialLocation) => GoRouter(
     ),
     GoRoute(path: '/settings', builder: (_, __) => const SettingsScreen()),
     GoRoute(path: '/settings/adhan', builder: (_, __) => const AdhanSettingsScreen()),
+    // Menú de bienvenida: elegir muezzin (solo la primera vez).
+    GoRoute(path: '/muezzin-setup', builder: (_, __) => const MuezzinSetupScreen()),
+    // Permisos del primer arranque.
+    GoRoute(path: '/permissions', builder: (_, __) => const PermissionsSetupScreen()),
     // Los tres modos del Corán se abren a pantalla completa, fuera del shell.
     GoRoute(path: '/quran/player', builder: (_, __) => const QuranPlayerScreen()),
     GoRoute(
@@ -140,6 +149,19 @@ class _BranchPagerState extends ConsumerState<_BranchPager> {
   /// intermedios del PageView no son gestos del usuario y se ignoran.
   int _animating = 0;
 
+  /// Tras el primer segundo y medio, las secciones vecinas se construyen ya (en reposo), así el
+  /// primer deslizamiento no tiene que construir la página mientras se anima. Al principio no:
+  /// el arranque solo construye la sección visible.
+  bool _warm = false;
+
+  @override
+  void initState() {
+    super.initState();
+    Future<void>.delayed(const Duration(milliseconds: 1500), () {
+      if (mounted) setState(() => _warm = true);
+    });
+  }
+
   @override
   void didUpdateWidget(covariant _BranchPager oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -184,6 +206,7 @@ class _BranchPagerState extends ConsumerState<_BranchPager> {
     final enabled = ref.watch(swipeNavEnabledProvider);
     return PageView.builder(
       controller: _controller,
+      allowImplicitScrolling: _warm,
       physics:
           enabled
               ? const PageScrollPhysics()

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 import 'app_background.dart';
@@ -124,26 +125,47 @@ class _HomeVideo extends StatefulWidget {
 }
 
 class _HomeVideoState extends State<_HomeVideo> with WidgetsBindingObserver {
-  late final VideoPlayerController _controller;
+  VideoPlayerController? _controller;
   bool _ready = false;
   bool _foreground = true;
+  bool _initializing = false;
+  Timer? _releaseTimer;
+
+  /// Si el usuario se va de Inicio (o de la app) más de este tiempo, se libera el decodificador de
+  /// vídeo y su memoria; al volver se recrea en una fracción de segundo (mientras, se ve el fondo base).
+  static const _releaseAfter = Duration(seconds: 45);
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _controller = VideoPlayerController.asset(
+    _sync(); // el vídeo solo se crea si Inicio está a la vista
+  }
+
+  void _create() {
+    if (_controller != null || _initializing) return;
+    _initializing = true;
+    final c = VideoPlayerController.asset(
       'assets/video/home_background.mp4',
       videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
     );
-    _controller.initialize().then((_) {
-      if (!mounted) return;
-      _controller
+    _controller = c;
+    c.initialize().then((_) {
+      _initializing = false;
+      if (!mounted || _controller != c) {
+        c.dispose();
+        return;
+      }
+      c
         ..setLooping(true)
         ..setVolume(0);
       setState(() => _ready = true);
       _sync();
-    }).catchError((_) {});
+    }).catchError((_) {
+      _initializing = false;
+      if (_controller == c) _controller = null;
+      c.dispose();
+    });
   }
 
   @override
@@ -159,25 +181,50 @@ class _HomeVideoState extends State<_HomeVideo> with WidgetsBindingObserver {
   }
 
   void _sync() {
-    if (!_ready) return;
     if (widget.active && _foreground) {
-      _controller.play();
+      _releaseTimer?.cancel();
+      _releaseTimer = null;
+      if (_controller == null) {
+        _create();
+      } else if (_ready) {
+        _controller!.play();
+      }
     } else {
-      _controller.pause();
+      _controller?.pause();
+      if (_controller != null) _releaseTimer ??= Timer(_releaseAfter, _release);
     }
+  }
+
+  void _release() {
+    final c = _controller;
+    if (c == null) {
+      _releaseTimer = null;
+      return;
+    }
+    if (_initializing) {
+      _releaseTimer = Timer(const Duration(seconds: 5), _release); // aún inicializando: se reintenta luego
+      return;
+    }
+    _releaseTimer = null;
+    _controller = null;
+    _ready = false;
+    if (mounted) setState(() {});
+    c.dispose();
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _controller.dispose();
+    _releaseTimer?.cancel();
+    _controller?.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final c = _controller;
     // Mientras carga, se ve el fondo base: nunca hay huecos.
-    if (!_ready) return const SizedBox.shrink();
+    if (!_ready || c == null) return const SizedBox.shrink();
     return RepaintBoundary(
       child: Stack(
         fit: StackFit.expand,
@@ -186,9 +233,9 @@ class _HomeVideoState extends State<_HomeVideo> with WidgetsBindingObserver {
             fit: BoxFit.cover, // rellena todo el alto y el ancho, recortando lo que sobre
             clipBehavior: Clip.hardEdge,
             child: SizedBox(
-              width: _controller.value.size.width,
-              height: _controller.value.size.height,
-              child: VideoPlayer(_controller),
+              width: c.value.size.width,
+              height: c.value.size.height,
+              child: VideoPlayer(c),
             ),
           ),
           ColoredBox(color: Colors.black.withOpacity(0.42)),
