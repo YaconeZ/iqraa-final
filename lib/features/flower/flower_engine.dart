@@ -1,4 +1,8 @@
-/// Motor de puntuación de la flor. Dart puro (sin Flutter): se prueba con `flutter test`.
+/// Motor de la flor. Dart puro (sin Flutter): se prueba con `flutter test`.
+///
+/// CRECIMIENTO = TIEMPO: desde que se planta la semilla, la flor crece sola y rápido (48 h hasta la
+/// flor plena; a las ~3 h ya sale el tallo). Los HÁBITOS (oraciones y lectura) no aceleran ni frenan
+/// ese crecimiento: una vez crecida, deciden su VITALIDAD (colores vivos, marchitarse, morir y volver).
 ///
 /// Principios (ver README):
 /// - Es una herramienta de seguimiento PERSONAL; no mide la fe ni la aceptación de las obras.
@@ -15,6 +19,12 @@ import '../../core/habits/habit_models.dart';
 
 /// Todos los pesos y umbrales en un único sitio.
 class FlowerConfig {
+  /// Horas desde que se planta la semilla hasta la flor plena (crecimiento por tiempo).
+  final double growthHours;
+
+  /// Los primeros días los hábitos aún no afectan a la vitalidad: la flor está creciendo.
+  final int graceDays;
+
   /// Valor de cada oración confirmada (1 = puntual, menos si fue tras la puntualidad).
   final double weightOnTime;
   final double weightLate;
@@ -26,13 +36,9 @@ class FlowerConfig {
   /// Páginas/día que llenan la parte de lectura (más páginas no suman más ese día).
   final double pagesForFullReading;
 
-  /// Días de constancia perfecta para pasar de semilla a flor completa.
-  final double daysToBloom;
-
-  /// Crecimiento que se pierde en un día de valor 0, y fracción de esa pérdida si no hubo
-  /// ningún registro (no responder ≠ abandonar).
-  final double dailyLoss;
-  final double idleLossFactor;
+  /// Lo que resta un día cada oración que el usuario DECLARÓ «todavía no» y no confirmó después
+  /// (proporcional: 5 de 5 resta `missPenalty`). Sin responder no resta nada.
+  final double missPenalty;
 
   /// Vitalidad: media móvil exponencial de los valores diarios.
   final double ewmaHalfLifeDays;
@@ -47,10 +53,6 @@ class FlowerConfig {
   final double openingAt;
   final double bloomAt;
 
-  /// Lo que resta un día cada oración que el usuario DECLARÓ «todavía no» y no confirmó después
-  /// (proporcional: 5 de 5 resta `missPenalty`). Sin responder no resta nada.
-  final double missPenalty;
-
   /// Por debajo de esta vitalidad (con la planta ya brotada) se muestra «marchitándose».
   final double wiltBelowVitality;
 
@@ -59,20 +61,19 @@ class FlowerConfig {
   final double deadBelowVitality;
 
   const FlowerConfig({
+    this.growthHours = 48.0,
+    this.graceDays = 2,
     this.weightOnTime = 1.0,
     this.weightLate = 0.55,
     this.prayerShare = 0.65,
     this.readingShare = 0.35,
     this.pagesForFullReading = 2.0,
-    this.daysToBloom = 21.0,
-    this.dailyLoss = 0.6,
-    this.idleLossFactor = 0.5,
+    this.missPenalty = 0.30,
     this.ewmaHalfLifeDays = 5.0,
     this.healthyLevel = 0.8,
     this.maxVitalityDrop = 0.05,
     this.maxVitalityRise = 0.10,
     this.initialEwma = 0.8,
-    this.missPenalty = 0.30,
     this.sproutAt = 6.0,
     this.budAt = 22.0,
     this.openingAt = 45.0,
@@ -82,7 +83,13 @@ class FlowerConfig {
   });
 
   double get alpha => 1 - math.pow(0.5, 1 / ewmaHalfLifeDays).toDouble();
-  double get gainPerPerfectDay => 100 / daysToBloom;
+
+  /// Crecimiento (0-100) tras [elapsedMs] desde que se plantó la semilla.
+  double growthAt(int elapsedMs) {
+    if (elapsedMs <= 0) return 0;
+    final g = elapsedMs / 3600000.0 / growthHours * 100;
+    return g > 100 ? 100 : g;
+  }
 }
 
 const FlowerConfig kFlowerConfig = FlowerConfig();
@@ -106,7 +113,7 @@ double dayScore(DayLog d, [FlowerConfig c = kFlowerConfig, bool misses = true]) 
       p += c.weightOnTime;
     } else if (r.status == PrayerStatus.lateConfirmed) {
       p += c.weightLate;
-    } // notYet y sin confirmar: no suman, pero tampoco restan
+    } // notYet y sin confirmar: no suman
   }
   final prayer = clamp01(p / 5);
   final reading = clamp01(d.pagesRead / c.pagesForFullReading);
@@ -138,7 +145,7 @@ double deadFactor(double growth, double vitality, [FlowerConfig c = kFlowerConfi
 }
 
 class FlowerState {
-  final double growth; // 0-100
+  final int plantedMs; // instante en que se plantó la semilla (de él depende el crecimiento)
   final double vitality; // 0-1
   final double ewma; // media móvil de valores diarios
   final String startDay; // primer día contado
@@ -146,7 +153,7 @@ class FlowerState {
   final List<Map<String, dynamic>> history; // cambios de etapa: {d, s, g}
 
   const FlowerState({
-    required this.growth,
+    required this.plantedMs,
     required this.vitality,
     required this.ewma,
     required this.startDay,
@@ -154,24 +161,27 @@ class FlowerState {
     this.history = const [],
   });
 
-  /// Estado inicial: una semilla sana. Empieza a contar desde [first].
-  factory FlowerState.fresh(DateTime first, [FlowerConfig c = kFlowerConfig]) => FlowerState(
-        growth: 0,
+  /// Estado inicial: una semilla sana plantada en [plantedMs]. Los [FlowerConfig.graceDays] primeros
+  /// días no cuentan para la vitalidad.
+  factory FlowerState.fresh(DateTime first, {required int plantedMs, FlowerConfig c = kFlowerConfig}) => FlowerState(
+        plantedMs: plantedMs,
         vitality: 1,
         ewma: c.initialEwma,
         startDay: dateKey(first),
-        lastDay: dateKey(addDays(first, -1)),
+        lastDay: dateKey(addDays(first, c.graceDays - 1)),
       );
 
+  double growthAt(int nowMs, [FlowerConfig c = kFlowerConfig]) => c.growthAt(nowMs - plantedMs);
+
   FlowerState copyWith({
-    double? growth,
+    int? plantedMs,
     double? vitality,
     double? ewma,
     String? lastDay,
     List<Map<String, dynamic>>? history,
   }) =>
       FlowerState(
-        growth: growth ?? this.growth,
+        plantedMs: plantedMs ?? this.plantedMs,
         vitality: vitality ?? this.vitality,
         ewma: ewma ?? this.ewma,
         startDay: startDay,
@@ -180,7 +190,7 @@ class FlowerState {
       );
 
   Map<String, dynamic> toJson() => {
-        'g': growth,
+        'p': plantedMs,
         'v': vitality,
         'e': ewma,
         'start': startDay,
@@ -188,8 +198,9 @@ class FlowerState {
         'h': history,
       };
 
-  factory FlowerState.fromJson(Map<String, dynamic> j) => FlowerState(
-        growth: (j['g'] as num).toDouble(),
+  /// Los estados guardados por versiones anteriores no tienen `p`: se replantan en [fallbackPlantedMs].
+  factory FlowerState.fromJson(Map<String, dynamic> j, {int fallbackPlantedMs = 0}) => FlowerState(
+        plantedMs: (j['p'] as num?)?.toInt() ?? fallbackPlantedMs,
         vitality: (j['v'] as num).toDouble(),
         ewma: (j['e'] as num).toDouble(),
         startDay: j['start'] as String,
@@ -198,30 +209,28 @@ class FlowerState {
       );
 }
 
-/// Cierra un día: aplica su valor al crecimiento y a la vitalidad.
+/// Cierra un día: aplica su valor a la vitalidad (el crecimiento no depende de los hábitos).
 FlowerState applyDay(FlowerState s, DayLog d, {FlowerConfig c = kFlowerConfig}) {
   final score = dayScore(d, c);
-  final pos = score < 0 ? 0.0 : score;
-  final loss = (1 - pos) * c.dailyLoss * (d.hasActivity ? 1.0 : c.idleLossFactor);
-  // Una vez brotada, la planta nunca vuelve a ser semilla.
-  final floor = s.growth >= c.sproutAt ? c.sproutAt : 0.0;
-  final g = (s.growth + pos * c.gainPerPerfectDay - loss).clamp(floor, 100.0).toDouble();
   final e = s.ewma + c.alpha * (score - s.ewma);
   final target = clamp01(e / c.healthyLevel);
   final dv = (target - s.vitality).clamp(-c.maxVitalityDrop, c.maxVitalityRise).toDouble();
   final v = clamp01(s.vitality + dv);
 
   var history = s.history;
-  final before = stageOf(s.growth, s.vitality, c);
-  final after = stageOf(g, v, c);
+  final start = parseDateKey(d.dateKey).millisecondsSinceEpoch;
+  final end = addDays(parseDateKey(d.dateKey), 1).millisecondsSinceEpoch;
+  final before = stageOf(s.growthAt(start, c), s.vitality, c);
+  final gEnd = s.growthAt(end, c);
+  final after = stageOf(gEnd, v, c);
   if (before != after) {
     history = [
       ...history,
-      {'d': d.dateKey, 's': after.index, 'g': (g * 10).round() / 10},
+      {'d': d.dateKey, 's': after.index, 'g': (gEnd * 10).round() / 10},
     ];
     if (history.length > 120) history = history.sublist(history.length - 120);
   }
-  return s.copyWith(growth: g, vitality: v, ewma: e, history: history);
+  return s.copyWith(vitality: v, ewma: e, history: history);
 }
 
 /// Procesa todos los días cerrados (hasta ayer) que faltan. Devuelve la misma instancia
@@ -246,8 +255,7 @@ FlowerState settle(
   return cur.copyWith(lastDay: yesterdayKey);
 }
 
-/// Lo que se dibuja ahora: el estado cerrado más lo que lleva hoy.
-/// Hoy solo puede SUMAR (un día a medias no penaliza): confirmar una oración se nota ya.
+/// Lo que se dibuja ahora: crecimiento por tiempo + vitalidad cerrada (y lo que lleva hoy, que solo suma).
 class FlowerView {
   final double growth;
   final double vitality;
@@ -267,9 +275,9 @@ class FlowerView {
   });
 }
 
-FlowerView viewOf(FlowerState settled, DayLog today, [FlowerConfig c = kFlowerConfig]) {
+FlowerView viewOf(FlowerState settled, DayLog today, int nowMs, [FlowerConfig c = kFlowerConfig]) {
+  final g = settled.growthAt(nowMs, c);
   final score = dayScore(today, c, false); // hoy solo suma
-  final g = (settled.growth + score * c.gainPerPerfectDay).clamp(0.0, 100.0).toDouble();
   final e = settled.ewma + c.alpha * math.max(0.0, score - settled.ewma);
   final target = clamp01(e / c.healthyLevel);
   final v = target > settled.vitality

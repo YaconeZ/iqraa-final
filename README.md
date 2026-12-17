@@ -119,31 +119,18 @@ Para cambiarlo, sustituye el PNG (transparente) manteniendo el nombre.
 - **Flor** — `lib/features/flower/`: `flower_engine.dart` (puntuación, Dart puro), `flower_identity.dart` (identidad
   cromática, Dart puro), `flower_painter.dart` (`CustomPainter` procedural), `flower_screen.dart`, `flower_provider.dart`.
 
-### Puntuación de la flor (`FlowerConfig`, un único sitio para pesos y umbrales)
-Valor del día = 0,65·oraciones (puntual 1,0 / confirmada tarde 0,55 / sin responder 0) + 0,35·lectura (tope: 2 págs/día)
-− 0,30·(oraciones declaradas «todavía no» y nunca confirmadas / 5). Sin responder no resta; declarar «todavía no» sí.
-Crecimiento: +4,76 por día perfecto (≈21 días de constancia total hasta florecer), −0,6·(1−valor) (la mitad si no hubo
-ningún registro); nunca vuelve a semilla. Vitalidad: media móvil (vida media 5 días) frente a un nivel «sano» de 0,8, baja
-≤0,05/día y sube ≤0,10/día. Vitalidad < 0,38 → marchitándose; < 0,08 → **muerta** (sin pétalos). Se recupera con
-constancia: oraciones a tiempo + lectura (8 días buenos tras estar muerta → de nuevo plena). Hoy solo suma.
-Casos comprobados en `tool/sim/flower_sim.py` (y en las pruebas): 21 días perfectos → flor plena, vitalidad 1; rezar a
-tiempo sin leer → viva pero más apagada (0,81); todo confirmado tarde → muy apagada (0,45); 15 días sin actividad →
-marchitándose; ≥ 3 semanas → muerta; un día malo no cambia la vitalidad; 60 páginas en un día no compensan el abandono.
-
-### Escena de la flor
-Primer día: una **semilla** grande y con volumen que cae a la tierra (`plant`); brota a partir de ≈ el día 2 y crece con
-los días. Cielo sincronizado con la hora del dispositivo (`sky.dart`, con el amanecer y atardecer reales de la ubicación si
-se conocen; si no, 6:30/18:30): degradado día/noche, tonos cálidos al amanecer/atardecer, sol, luna creciente, estrellas,
-nubes y colinas. Flor plena y sana: colores más intensos, brillo satinado, resplandor y destellos (no con «movimiento
-reducido»). Mantener pulsado el icono (i): vista previa de crecimiento, vitalidad y hora del día (no se guarda).
-
-### Pantallas nativas tipo alarma (Android)
-`AdhanAlarmActivity`: al sonar el Adhan se abre sobre el bloqueo con la oración (árabe + idioma elegido), la hora y un botón
-de auriculares tachados que lo silencia; se cierra sola al terminar el audio. `PrayerCheckActivity`: 10 min después,
-pantalla con «هل صليت؟» + la pregunta en el idioma elegido y los botones «Sí, he rezado» / «Todavía no». Ambas se lanzan con
-notificaciones de importancia alta + `fullScreenIntent` (permiso `USE_FULL_SCREEN_INTENT`; en Android 14+ es un permiso
-especial que el usuario puede quitar: la tarjeta de permisos lo muestra). Con el teléfono desbloqueado Android las muestra
-como notificación emergente con los mismos botones.
+### Crecimiento y vitalidad de la flor (`FlowerConfig`, un único sitio para pesos y umbrales)
+**Crecimiento = tiempo.** Desde que se pulsa «Comenzar mi camino» (se planta la semilla) la flor crece sola y rápido:
+48 h hasta la flor plena (`growthHours`). Con el reloj: ~3 h asoma el tallo, ~5 h ya es notable, ~11 h capullo, ~22 h se
+abre, ~36 h casi plena, 48 h plena. Los hábitos no aceleran ni frenan este crecimiento.
+**Vitalidad = hábitos**, tras los 2 primeros días de gracia (`graceDays`). Valor del día = 0,65·oraciones (puntual 1,0 /
+confirmada tarde 0,55 / sin responder 0) + 0,35·lectura (tope: 2 págs/día) − 0,30·(oraciones declaradas «todavía no» y
+nunca confirmadas / 5). Sin responder no resta; declarar «todavía no» sí. Vitalidad: media móvil (vida media 5 días) frente
+a un nivel «sano» de 0,8; baja ≤0,05/día y sube ≤0,10/día. < 0,38 → marchitándose; < 0,08 → **muerta** (sin pétalos).
+Se recupera con constancia (oraciones a tiempo + lectura): 8 días buenos tras estar muerta → de nuevo plena. Hoy solo suma.
+Con 5 oraciones a tiempo y 2 páginas cada día → vitalidad 1 (colores muy vivos); sin leer → 0,81; todo confirmado tarde
+→ 0,45; 15 días sin actividad → marchitándose; ≥ 3 semanas → muerta. Comprobado en `tool/sim/flower_sim.py` y en las pruebas.
+Las flores guardadas por versiones anteriores se «replantan» al actualizar (empiezan otra vez como semilla) y conservan su vitalidad.
 
 ### Identidad cromática de la flor
 Misma especie y geometría para todos; el tallo, las hojas, el centro y la tierra son constantes en `flower_painter.dart`
@@ -235,3 +222,10 @@ No cambia cuándo ni cómo se abren (mismos puntos de entrada: `AdhanAlarmActivi
   anteriores queda el cristal translúcido sin desenfoque.
 - Animaciones a ~30 fps y solo mientras la pantalla está a la vista. El árabe sigue mostrándose solo si el idioma es árabe.
 No se ha visto en un dispositivo: usa «Probar el Adhan ahora» (Ajustes › Adhan y notificaciones) para verlas.
+
+### v0.11 — pantalla completa real y crecimiento por tiempo
+- **Ventanas de alarma**: ocupan TODA la pantalla, también bajo la barra de estado y la de navegación (ocultas), la
+  zona de la cámara y, sobre otra app, el tamaño real de la pantalla; si algo asomara se ve oscuro, nunca el fondo de pantalla
+  ni las apps. Se vuelven a ocultar las barras si el usuario las desliza.
+- **Flor**: el crecimiento pasa a depender del tiempo (48 h), no de cerrar días con hábitos; se actualiza cada 30 s con la
+  página a la vista y se ve crecer. El dibujo hace notable el tallo desde las primeras horas.

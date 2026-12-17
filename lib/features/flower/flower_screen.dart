@@ -68,7 +68,10 @@ class _FlowerScreenState extends ConsumerState<FlowerScreen> with TickerProvider
     });
     _minute = Timer.periodic(const Duration(seconds: 30), (_) {
       // Solo si la página está a la vista: no se despierta la CPU para una pantalla oculta.
-      if (mounted && TickerMode.of(context)) setState(() {});
+      if (mounted && TickerMode.of(context)) {
+        ref.invalidate(flowerViewProvider); // el crecimiento avanza con el tiempo: se ve crecer
+        setState(() {});
+      }
     });
     _grow.addStatusListener((s) {
       if (s == AnimationStatus.completed) writeShown(ref, _toG, _toV);
@@ -212,7 +215,6 @@ class _FlowerScreenState extends ConsumerState<FlowerScreen> with TickerProvider
     return Stack(
       fit: StackFit.expand,
       children: [
-        // Tamaño explícito: evita que CustomPaint quede sin lienzo dentro del PageView.
         Positioned.fill(
           child: Semantics(
             label: hs.stageLabel(stage.index),

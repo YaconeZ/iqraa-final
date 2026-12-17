@@ -19,6 +19,7 @@ import android.graphics.RectF
 import android.graphics.RenderEffect
 import android.graphics.Shader
 import android.graphics.Typeface
+import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
@@ -26,10 +27,14 @@ import android.os.Bundle
 import android.os.PowerManager
 import android.os.SystemClock
 import android.provider.Settings
+import android.util.DisplayMetrics
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.Window
+import android.view.WindowInsets
+import android.view.WindowInsetsController
 import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.LinearLayout
@@ -78,6 +83,51 @@ internal object Ui {
         a.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         a.window.statusBarColor = Color.TRANSPARENT
         a.window.navigationBarColor = Color.TRANSPARENT
+    }
+
+    /**
+     * Pantalla COMPLETA de verdad: la ventana se extiende bajo la barra de estado y la de navegación
+     * (que se ocultan), incluida la zona de la cámara; si algo asomara, se ve oscuro, nunca el fondo de
+     * pantalla ni las apps de detrás. Llamar DESPUÉS de `setContentView`.
+     */
+    @Suppress("DEPRECATION")
+    fun immersive(w: Window) {
+        w.addFlags(
+            WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
+                WindowManager.LayoutParams.FLAG_FULLSCREEN or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON,
+        )
+        w.setBackgroundDrawable(ColorDrawable(Color.parseColor("#05080F")))
+        w.statusBarColor = Color.TRANSPARENT
+        w.navigationBarColor = Color.TRANSPARENT
+        if (Build.VERSION.SDK_INT >= 29) {
+            w.isNavigationBarContrastEnforced = false
+            w.isStatusBarContrastEnforced = false
+        }
+        if (Build.VERSION.SDK_INT >= 28) {
+            val lp = w.attributes
+            lp.layoutInDisplayCutoutMode = if (Build.VERSION.SDK_INT >= 30) {
+                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            } else {
+                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
+            w.attributes = lp
+        }
+        if (Build.VERSION.SDK_INT >= 30) {
+            w.setDecorFitsSystemWindows(false)
+            w.insetsController?.let {
+                it.hide(WindowInsets.Type.systemBars())
+                it.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            }
+        } else {
+            w.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+                View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+                View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or
+                View.SYSTEM_UI_FLAG_FULLSCREEN or
+                View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+        }
     }
 
     fun text(c: Context, s: String, sp: Float, color: Int, bold: Boolean = false, face: Typeface? = null): TextView {
@@ -567,6 +617,17 @@ object OverlayScreens {
         return pm.isInteractive && !km.isKeyguardLocked
     }
 
+    @Suppress("DEPRECATION")
+    private fun realSize(wm: WindowManager): Pair<Int, Int> {
+        if (Build.VERSION.SDK_INT >= 30) {
+            val b = wm.maximumWindowMetrics.bounds
+            return Pair(b.width(), b.height())
+        }
+        val dm = DisplayMetrics()
+        wm.defaultDisplay.getRealMetrics(dm)
+        return Pair(dm.widthPixels, dm.heightPixels)
+    }
+
     private fun blurSupported(c: Context): Boolean {
         if (Build.VERSION.SDK_INT < 31) return false
         return (c.applicationContext.getSystemService(Context.WINDOW_SERVICE) as WindowManager).isCrossWindowBlurEnabled
@@ -583,7 +644,20 @@ object OverlayScreens {
             WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or
             WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED
         if (blur) flags = flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
-        val lp = WindowManager.LayoutParams(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT, type, flags, PixelFormat.TRANSLUCENT)
+        // Tamaño REAL de la pantalla (con las barras): MATCH_PARENT deja fuera la barra de navegación.
+        val (sw, sh) = realSize(wm)
+        val lp = WindowManager.LayoutParams(sw, sh, type, flags, PixelFormat.TRANSLUCENT)
+        lp.gravity = Gravity.TOP or Gravity.START
+        lp.x = 0
+        lp.y = 0
+        if (Build.VERSION.SDK_INT >= 28) {
+            lp.layoutInDisplayCutoutMode = if (Build.VERSION.SDK_INT >= 30) {
+                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            } else {
+                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
+        }
+        if (!blur) v.setBackgroundColor(Color.parseColor("#05080F")) // sin desenfoque: nunca se ve lo de detrás
         if (blur && Build.VERSION.SDK_INT >= 31) lp.blurBehindRadius = 45
         return try {
             wm.addView(v, lp)
@@ -640,6 +714,7 @@ class AdhanAlarmActivity : Activity() {
             startService(Intent(this, AdhanService::class.java).setAction(AdhanService.ACTION_STOP))
             finish()
         })
+        Ui.immersive(window)
         // Cuando termina el Adhan, la pantalla se cierra sola.
         val rx = object : BroadcastReceiver() {
             override fun onReceive(context: Context, i: Intent) { finish() }
@@ -647,6 +722,11 @@ class AdhanAlarmActivity : Activity() {
         ended = rx
         val f = IntentFilter(AdhanService.ACTION_ENDED)
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(rx, f, Context.RECEIVER_NOT_EXPORTED) else registerReceiver(rx, f)
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) Ui.immersive(window) // si el usuario descubre una barra, vuelve a ocultarse
     }
 
     override fun onDestroy() {
@@ -669,5 +749,11 @@ class PrayerCheckActivity : Activity() {
             PrayerAnswers.record(this, a, ans)
             finish()
         })
+        Ui.immersive(window)
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) Ui.immersive(window)
     }
 }

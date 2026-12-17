@@ -163,7 +163,7 @@ class FlowerPainter extends CustomPainter {
     final minutes = hourOverride != null ? hourOverride! * 60 : minutesOfDay(DateTime.now());
     final sky = skyAt(minutes, riseMin: riseMin, setMin: setMin);
 
-    final sproutP = smoothstep(0.05, 0.30, g);
+    final sproutP = smoothstep(0.03, 0.22, g); // a las ~3 h asoma el tallo; a las ~5 h ya es notable
     final budP = smoothstep(0.18, 0.45, g);
     final openP = smoothstep(0.42, 0.80, g);
     final fullP = smoothstep(0.72, 1.0, g);
