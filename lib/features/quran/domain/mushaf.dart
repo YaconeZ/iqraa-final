@@ -23,6 +23,14 @@ class MushafSegment {
   const MushafSegment(this.ayah, this.text);
 }
 
+/// La fuente KFGQPC de Warsh necesita la forma de presentación explícita de nun
+/// final para dibujar su punto. Con la forma Unicode normal (`ن`), el shaping
+/// automático de Flutter deja algunas nunes finales sin punto.
+String _warshFinalNun(String text) => text.replaceAllMapped(
+      RegExp(r'ن([\u064B-\u065F\u0670\u06D6-\u06ED]*)(?=\s|$)'),
+      (m) => '\u{FEE6}${m[1]}',
+    );
+
 sealed class MushafLine {
   const MushafLine();
 }
@@ -113,14 +121,15 @@ class MushafData {
     }
     final surahs = <MushafSurah>[
       for (final s in json['surahs'] as List<dynamic>)
-        MushafSurah((s as Map<String, dynamic>)['id'] as int, s['title'] as String,
+        MushafSurah((s as Map<String, dynamic>)['id'] as int,
+            riwaya == Riwaya.warsh ? _warshFinalNun(s['title'] as String) : s['title'] as String,
             s['ayahs'] as int, s['page'] as int),
     ];
     final pages = <MushafPage>[];
     final rawPages = json['pages'] as List<dynamic>;
     for (var i = 0; i < rawPages.length; i++) {
       pages.add(MushafPage(i + 1, [
-        for (final l in rawPages[i] as List<dynamic>) _line(l as List<dynamic>),
+        for (final l in rawPages[i] as List<dynamic>) _line(l as List<dynamic>, riwaya),
       ]));
     }
     final first = <int, int>{};
@@ -145,12 +154,13 @@ class MushafData {
     return MushafData._(riwaya, (json['credits'] as String?) ?? '', surahs, pages, first);
   }
 
-  static MushafLine _line(List<dynamic> l) => switch (l[0] as int) {
+  static MushafLine _line(List<dynamic> l, Riwaya riwaya) => switch (l[0] as int) {
         0 => HeaderLine(l[1] as int),
-        1 => BasmalaLine(l[1] as String),
+        1 => BasmalaLine(riwaya == Riwaya.warsh ? _warshFinalNun(l[1] as String) : l[1] as String),
         2 => TextLine(l[1] as int, [
             for (final s in l[2] as List<dynamic>)
-              MushafSegment((s as List<dynamic>)[0] as int, s[1] as String),
+              MushafSegment((s as List<dynamic>)[0] as int,
+                  riwaya == Riwaya.warsh ? _warshFinalNun(s[1] as String) : s[1] as String),
           ]),
         _ => throw const FormatException('Tipo de línea desconocido'),
       };

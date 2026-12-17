@@ -38,6 +38,27 @@ void main() {
       expect(m.surah(2).ayahCount, 285);
     });
 
+    test('Warsh: la nun final usa la forma con punto de la fuente', () {
+      final w = MushafData.fromJson(Riwaya.warsh, _json(Riwaya.warsh));
+      final text = [
+        for (final page in w.pages)
+          for (final line in page.lines)
+            if (line is BasmalaLine) line.text
+            else if (line is TextLine) line.text,
+      ].join(' ');
+      expect(text, contains('\u{FEE6}'));
+      expect(text, isNot(contains(RegExp(r'ن[\u064B-\u065F\u0670\u06D6-\u06ED]*(?=\s|$)'))));
+
+      final h = MushafData.fromJson(Riwaya.hafs, _json(Riwaya.hafs));
+      final hafsText = [
+        for (final page in h.pages)
+          for (final line in page.lines)
+            if (line is BasmalaLine) line.text
+            else if (line is TextLine) line.text,
+      ].join(' ');
+      expect(hafsText, isNot(contains('\u{FEE6}')));
+    });
+
     test('15 líneas por página (8 en las dos primeras)', () {
       for (final r in Riwaya.values) {
         final m = MushafData.fromJson(r, _json(r));
