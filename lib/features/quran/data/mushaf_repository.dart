@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../domain/mushaf.dart';
 import '../domain/riwaya.dart';
 
-Map<String, dynamic> _decode(String raw) => jsonDecode(raw) as Map<String, dynamic>;
+dynamic _decode(String raw) => jsonDecode(raw);
 
 /// Carga el Mushaf de una recitación (una sola vez por sesión) y registra su fuente
 /// KFGQPC ANTES de devolverlo, para que las páginas se midan ya con la fuente real.
@@ -23,7 +23,12 @@ class MushafRepository {
     final raw = await rootBundle.loadString(riwaya.asset);
     await ensureFont(riwaya);
     final json = await compute(_decode, raw);
-    return MushafData.fromJson(riwaya, json);
+    if (riwaya == Riwaya.warsh) {
+      final namesRaw = await rootBundle.loadString('assets/quran/surah_names.json');
+      final names = (jsonDecode(namesRaw) as List<dynamic>).cast<String>();
+      return MushafData.fromWarshSourceJson(json as List<dynamic>, names: names);
+    }
+    return MushafData.fromJson(riwaya, json as Map<String, dynamic>);
   }
 
   static Future<void> ensureFont(Riwaya riwaya) => _fonts[riwaya] ??= () async {

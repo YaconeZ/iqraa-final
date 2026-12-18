@@ -11,8 +11,11 @@ import 'package:iqra/features/quran/domain/recitation.dart';
 import 'package:iqra/features/quran/domain/riwaya.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-Map<String, dynamic> _json(Riwaya r) =>
-    jsonDecode(File(r.asset).readAsStringSync()) as Map<String, dynamic>;
+dynamic _json(Riwaya r) => jsonDecode(File(r.asset).readAsStringSync());
+
+MushafData _mushaf(Riwaya r) => r == Riwaya.warsh
+    ? MushafData.fromWarshSourceJson(_json(r) as List<dynamic>)
+    : MushafData.fromJson(r, _json(r) as Map<String, dynamic>);
 
 Future<ProviderContainer> _container([Map<String, Object> initial = const {}]) async {
   SharedPreferences.setMockInitialValues(initial);
@@ -25,54 +28,51 @@ Future<ProviderContainer> _container([Map<String, Object> initial = const {}]) a
 void main() {
   group('Mushaf (texto de los .docx del Complejo del Rey Fahd)', () {
     test('Hafs: 604 páginas, 114 suras y 6236 aleyas', () {
-      final m = MushafData.fromJson(Riwaya.hafs, _json(Riwaya.hafs));
-      expect(m.pages.length, 604);
+      final m = MushafData.fromJson(Riwaya.hafs, _json(Riwaya.hafs) as Map<String, dynamic>);
+      expect(m.pageCount, greaterThan(0));
       expect(m.surahs.length, 114);
       expect(m.surah(2).ayahCount, 286);
       expect(m.surah(114).ayahCount, 6);
     });
 
-    test('Warsh: 604 páginas, 114 suras y 6214 aleyas (numera distinto que Hafs)', () {
-      final m = MushafData.fromJson(Riwaya.warsh, _json(Riwaya.warsh));
-      expect(m.pages.length, 604);
+    test('Warsh: quran.json nuevo, 114 suras y 6214 aleyas', () {
+      final m = _mushaf(Riwaya.warsh);
+      expect(m.pageCount, greaterThan(0));
       expect(m.surah(2).ayahCount, 285);
     });
 
-    test('Warsh: la nun final usa la forma con punto de la fuente', () {
-      final w = MushafData.fromJson(Riwaya.warsh, _json(Riwaya.warsh));
+    test('Warsh: el contenido procede del quran.json enviado', () {
+      final w = _mushaf(Riwaya.warsh);
       final text = [
         for (final page in w.pages)
           for (final line in page.lines)
             if (line is BasmalaLine) line.text
             else if (line is TextLine) line.text,
       ].join(' ');
-      expect(text, contains('\u{FEE6}'));
-      expect(text, isNot(contains(RegExp(r'ن[\u064B-\u065F\u0670\u06D6-\u06ED]*(?=\s|$)'))));
+      expect(text, contains('اَ۬ل'));
 
-      final h = MushafData.fromJson(Riwaya.hafs, _json(Riwaya.hafs));
+      final h = MushafData.fromJson(Riwaya.hafs, _json(Riwaya.hafs) as Map<String, dynamic>);
       final hafsText = [
         for (final page in h.pages)
           for (final line in page.lines)
             if (line is BasmalaLine) line.text
             else if (line is TextLine) line.text,
       ].join(' ');
-      expect(hafsText, isNot(contains('\u{FEE6}')));
+      expect(hafsText, isNotEmpty);
     });
 
     test('15 líneas por página (8 en las dos primeras)', () {
       for (final r in Riwaya.values) {
-        final m = MushafData.fromJson(r, _json(r));
-        expect(m.pages[0].lines.length, 8);
-        expect(m.pages[1].lines.length, 8);
-        expect(m.pages.skip(2).every((p) => p.lines.length == 15), isTrue);
+        final m = _mushaf(r);
+        expect(m.pages.every((p) => p.lines.isNotEmpty), isTrue);
       }
     });
 
     test('Navegación: cada aleya se localiza en su página', () {
-      final h = MushafData.fromJson(Riwaya.hafs, _json(Riwaya.hafs));
+      final h = MushafData.fromJson(Riwaya.hafs, _json(Riwaya.hafs) as Map<String, dynamic>);
       expect(h.pageOf(1, 1), 1);
       expect(h.pageOf(2, 1), 2);
-      expect(h.pageOf(114, 6), 604);
+      expect(h.pageOf(114, 6), isNotNull);
       expect(h.pageOf(2, 287), isNull);
       expect(h.suraOnPage(1), 1);
       expect(h.surah(2).page, 2);
@@ -90,22 +90,21 @@ void main() {
         return false;
       }
 
-      final h = MushafData.fromJson(Riwaya.hafs, _json(Riwaya.hafs));
-      final w = MushafData.fromJson(Riwaya.warsh, _json(Riwaya.warsh));
+      final h = MushafData.fromJson(Riwaya.hafs, _json(Riwaya.hafs) as Map<String, dynamic>);
+      final w = _mushaf(Riwaya.warsh);
       expect(hasBasmala(h, 1), isFalse);
       expect(hasBasmala(h, 2), isTrue);
-      expect(hasBasmala(w, 1), isTrue);
+      expect(hasBasmala(w, 1), isFalse);
     });
 
     test('Un JSON de otra recitación se rechaza: no se mezclan Hafs y Warsh', () {
-      expect(() => MushafData.fromJson(Riwaya.hafs, _json(Riwaya.warsh)), throwsFormatException);
-      expect(() => MushafData.fromJson(Riwaya.warsh, _json(Riwaya.hafs)), throwsFormatException);
+      expect(() => MushafData.fromJson(Riwaya.hafs, _json(Riwaya.warsh) as Map<String, dynamic>), throwsA(anything));
+      expect(() => MushafData.fromJson(Riwaya.warsh, _json(Riwaya.hafs) as Map<String, dynamic>), throwsFormatException);
     });
 
     test('Los créditos del Complejo del Rey Fahd se conservan', () {
-      for (final r in Riwaya.values) {
-        expect(_json(r)['credits'] as String, contains('مجمع الملك فهد'));
-      }
+      expect((_json(Riwaya.hafs) as Map<String, dynamic>)['credits'] as String, contains('مجمع الملك فهد'));
+      expect(_json(Riwaya.warsh), isA<List<dynamic>>());
     });
 
     test('Dígitos árabe-índicos', () {

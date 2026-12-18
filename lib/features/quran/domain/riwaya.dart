@@ -8,7 +8,7 @@ enum Riwaya {
     nameLatin: 'Warsh ‘an Nafi‘',
     fontFamily: 'KFGQPCWarsh',
     fontAsset: 'assets/fonts/quran/KFGQPC_Warsh_V30.ttf',
-    asset: 'assets/quran/mushaf_warsh.json',
+    asset: 'assets/quran/warsh_source.json',
     ayahCount: 6214,
     apiKeyword: 'ورش',
   ),

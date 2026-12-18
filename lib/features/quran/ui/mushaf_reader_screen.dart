@@ -56,7 +56,8 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
     final prefs = ref.read(prefsProvider);
     final saved = prefs.getInt(savedPageKey(_riwaya)) ?? prefs.getInt(lastPageKey(_riwaya)) ?? 1;
     _savedPage = prefs.getInt(savedPageKey(_riwaya));
-    _page = saved.clamp(1, MushafData.pageCount).toInt();
+    // El quran.json enviado se pagina al cargar y no tiene un total fijo.
+    _page = saved.clamp(1, 2000).toInt();
     _pc = PageController(initialPage: _page - 1);
     _flipController = PageFlipController();
     _audio = ref.read(quranAudioProvider.notifier);
@@ -302,14 +303,14 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
           child: widget.withAudio
               ? PageView.builder(
                   controller: _pc,
-                  itemCount: MushafData.pageCount,
+                  itemCount: data.pageCount,
                   onPageChanged: _onPageChanged,
                   itemBuilder: (context, i) => _pageWidget(data, colors, i),
                 )
               : PageFlipView(
                   controller: _flipController,
                   reverse: true,
-                  itemCount: MushafData.pageCount,
+                  itemCount: data.pageCount,
                   enableZoom: true,
                   maxScale: 3.0,
                   // El reverso debe ser opaco: evita que el texto de la página
@@ -349,7 +350,7 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
                           textDirection: TextDirection.rtl,
                           style: TextStyle(
                               fontFamily: data.riwaya.fontFamily, fontSize: 22, color: colors.ornament)),
-                      Text('${s.page} ${toArabicDigits(_page)} / ${toArabicDigits(MushafData.pageCount)}',
+                      Text('${s.page} ${toArabicDigits(_page)} / ${toArabicDigits(data.pageCount)}',
                           style: TextStyle(fontSize: 11, color: colors.onChrome.withOpacity(0.65))),
                     ]),
                   ),
