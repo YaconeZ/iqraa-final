@@ -72,7 +72,8 @@ class _DialState extends State<_Dial> with WidgetsBindingObserver {
   late final bool _available = FlutterCompass.events != null;
   StreamSubscription<CompassEvent>? _sub;
   bool _visible = true, _foreground = true;
-  DateTime _last = DateTime.fromMillisecondsSinceEpoch(0);
+  final Stopwatch _clock = Stopwatch()..start();
+  int _lastMs = -50;
 
   @override
   void initState() {
@@ -110,17 +111,19 @@ class _DialState extends State<_Dial> with WidgetsBindingObserver {
   void _onEvent(CompassEvent e) {
     final heading = e.heading;
     if (heading == null || heading.isNaN || heading.isInfinite) return;
-    final now = DateTime.now();
     final prev = _reading.value;
     if (prev != null) {
-      if (now.difference(_last).inMilliseconds < 50) return;
+      final nowMs = _clock.elapsedMilliseconds;
+      if (nowMs - _lastMs < 50) return;
       final ph = prev.heading;
       if (ph != null &&
           _angDiff(heading, ph) < 0.7 &&
           prev.accuracy == e.accuracy)
         return;
+      _lastMs = nowMs;
+    } else {
+      _lastMs = _clock.elapsedMilliseconds;
     }
-    _last = now;
     _reading.value = _Reading(heading, e.accuracy);
   }
 
@@ -157,9 +160,11 @@ class _DialState extends State<_Dial> with WidgetsBindingObserver {
                 child: Stack(
                   alignment: Alignment.center,
                   children: [
-                    CustomPaint(
-                      size: const Size.square(280),
-                      painter: _CompassFacePainter(aligned: aligned),
+                    RepaintBoundary(
+                      child: CustomPaint(
+                        size: const Size.square(280),
+                        painter: _CompassFacePainter(aligned: aligned),
+                      ),
                     ),
                     SmoothRotation(
                       degrees: -h,
@@ -170,9 +175,11 @@ class _DialState extends State<_Dial> with WidgetsBindingObserver {
                     ),
                     SmoothRotation(
                       degrees: widget.bearing - h,
-                      child: const CustomPaint(
-                        size: Size.square(230),
-                        painter: _QiblaNeedlePainter(),
+                      child: const RepaintBoundary(
+                        child: CustomPaint(
+                          size: Size.square(230),
+                          painter: _QiblaNeedlePainter(),
+                        ),
                       ),
                     ),
                     Container(

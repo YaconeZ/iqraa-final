@@ -51,6 +51,7 @@ class _PermissionsSetupScreenState extends ConsumerState<PermissionsSetupScreen>
 
   @override
   void dispose() {
+    _back = null;
     NativeNavGate.release();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
@@ -61,8 +62,14 @@ class _PermissionsSetupScreenState extends ConsumerState<PermissionsSetupScreen>
     if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) _wentAway = true;
     if (state == AppLifecycleState.resumed && _wentAway) {
       _wentAway = false;
-      _back?.complete(); // el usuario volvió de la pantalla de ajustes de Android
-      _back = null;
+      final back = _back;
+      if (back != null && !back.isCompleted) {
+        back.complete(); // el usuario volvió de la pantalla de ajustes de Android
+      } else if (mounted && !_busy) {
+        unawaited(_refresh());
+      }
+    } else if (state == AppLifecycleState.resumed && mounted && !_busy) {
+      unawaited(_refresh());
     }
   }
 
@@ -102,10 +109,18 @@ class _PermissionsSetupScreenState extends ConsumerState<PermissionsSetupScreen>
     _wentAway = false;
     final c = Completer<void>();
     _back = c;
-    await open();
-    await c.future.timeout(const Duration(minutes: 3), onTimeout: () {});
-    _back = null;
-    await _refresh();
+    try {
+      await open();
+      // Algunos fabricantes muestran estos ajustes como diálogo y no envían
+      // paused/resumed de forma fiable. Nunca dejamos bloqueado el flujo.
+      await Future<void>.delayed(const Duration(milliseconds: 650));
+      if (_wentAway && !c.isCompleted) {
+        await c.future.timeout(const Duration(seconds: 45), onTimeout: () {});
+      }
+    } finally {
+      if (identical(_back, c)) _back = null;
+      if (mounted) await _refresh();
+    }
   }
 
   Future<void> _allowAll() async {
